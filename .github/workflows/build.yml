@@ -4,7 +4,7 @@ name: Build Refresh System Simulator
 on:
   workflow_dispatch:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "experiment/brain-open-system" ]
 
 jobs:
   build:
