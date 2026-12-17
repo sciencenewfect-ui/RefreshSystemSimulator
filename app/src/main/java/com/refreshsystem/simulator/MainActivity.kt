@@ -30,7 +30,7 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = Color(0xFF0B1020)
                 ) {
-                    OpenSystemSimulationLabScreen()
+                    BrainOpenSystemLabScreen()
                 }
             }
         }
