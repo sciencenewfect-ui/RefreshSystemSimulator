@@ -146,7 +146,7 @@ private fun BrainNetworkCanvas(snapshot: BrainOpenSystemSnapshot) {
             val start = points[connection.fromId]
             val end = points[connection.toId]
             if (start != null && end != null) {
-                drawLine(Color(0xFF45617D), start, end, strokeWidth = 1.3.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(Color(0xFF6F91B5), start, end, strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
             }
         }
         snapshot.units.forEach { unit ->
