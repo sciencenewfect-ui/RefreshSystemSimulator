@@ -62,19 +62,36 @@ fun BrainOpenSystemLabScreen() {
         Card(colors = CardDefaults.cardColors(containerColor = BrainPanel)) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("CONTROLS", color = BrainCyan)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { running = !running }, modifier = Modifier.weight(1f)) {
-                        Text(if (running) "Pause" else "Resume")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Button(
+                        onClick = { running = !running },
+                        modifier = Modifier.weight(1f).heightIn(min = 54.dp)
+                    ) {
+                        Text(if (running) "Pause" else "Resume", maxLines = 1)
                     }
-                    OutlinedButton(onClick = {
-                        engine.increaseSpeed()
-                        snapshot = engine.snapshot()
-                    }, modifier = Modifier.weight(1f)) { Text("Speed +") }
-                    OutlinedButton(onClick = {
-                        running = false
-                        engine.reset()
-                        snapshot = engine.snapshot()
-                    }, modifier = Modifier.weight(1f)) { Text("Reset") }
+                    OutlinedButton(
+                        onClick = {
+                            engine.increaseSpeed()
+                            snapshot = engine.snapshot()
+                        },
+                        modifier = Modifier.weight(1f).heightIn(min = 54.dp)
+                    ) {
+                        Text("Speed +", maxLines = 1)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            running = false
+                            engine.reset()
+                            snapshot = engine.snapshot()
+                        },
+                        modifier = Modifier.weight(1f).heightIn(min = 54.dp)
+                    ) {
+                        Text("Reset", maxLines = 1)
+                    }
                 }
                 Text("Speed: %.1fx".format(snapshot.speedMultiplier), color = BrainMuted)
             }
@@ -86,11 +103,18 @@ fun BrainOpenSystemLabScreen() {
                 BrainValue("Pattern A units", snapshot.measurement.memberCount.toString())
                 BrainValue("Membership change", "%.2f%%".format(snapshot.measurement.membershipChangePercent))
                 BrainValue("Centroid displacement", "%.5f".format(snapshot.measurement.displacement))
-                BrainValue("Direction (X, Y, Z)", "%.4f, %.4f, %.4f".format(
-                    snapshot.measurement.direction.x,
-                    snapshot.measurement.direction.y,
-                    snapshot.measurement.direction.z
-                ))
+                BrainValue(
+                    "Direction X",
+                    "%.4f".format(snapshot.measurement.direction.x)
+                )
+                BrainValue(
+                    "Direction Y",
+                    "%.4f".format(snapshot.measurement.direction.y)
+                )
+                BrainValue(
+                    "Direction Z",
+                    "%.4f".format(snapshot.measurement.direction.z)
+                )
                 BrainValue("System entry / exit", "${snapshot.measurement.enteredSystem} / ${snapshot.measurement.exitedSystem}")
                 BrainValue("Transfer into / out of A", "${snapshot.measurement.transferredIntoPattern} / ${snapshot.measurement.transferredOutOfPattern}")
                 BrainValue("Vibration distance", "%.5f".format(snapshot.measurement.vibrationDistance))
@@ -139,8 +163,12 @@ private fun BrainNetworkCanvas(snapshot: BrainOpenSystemSnapshot) {
 
 @Composable
 private fun BrainValue(label: String, value: String) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, color = BrainMuted)
-        Text(value, color = Color.White)
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, color = BrainMuted, modifier = Modifier.weight(1f))
+        Text(value, color = Color.White, textAlign = androidx.compose.ui.text.style.TextAlign.End)
     }
 }
