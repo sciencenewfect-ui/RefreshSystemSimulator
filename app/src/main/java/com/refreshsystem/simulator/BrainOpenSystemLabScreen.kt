@@ -44,7 +44,7 @@ fun BrainOpenSystemLabScreen() {
     ) {
         Text("REFRESH SYSTEM", color = BrainCyan, style = MaterialTheme.typography.labelLarge)
         Text("Brain Open System Lab", color = Color.White, style = MaterialTheme.typography.headlineSmall)
-        Text("Bindu Formation • Connections • Continuous Refresh • Pattern A Observation", color = BrainMuted)
+        Text("Bindu Formation • Natural Connections • Independent Refresh • Natural Pattern Observation", color = BrainMuted)
 
         Card(colors = CardDefaults.cardColors(containerColor = BrainPanel)) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -101,8 +101,8 @@ fun BrainOpenSystemLabScreen() {
 
         Card(colors = CardDefaults.cardColors(containerColor = BrainPanel)) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("PATTERN A — LIVE MEASUREMENTS", color = BrainCyan)
-                BrainValue("Pattern A units", snapshot.measurement.memberCount.toString())
+                Text("${snapshot.measurement.patternId} — LIVE NATURAL PATTERN", color = BrainCyan)
+                BrainValue("Tracked pattern units", snapshot.measurement.memberCount.toString())
                 BrainValue("Membership change", "%.2f%%".format(snapshot.measurement.membershipChangePercent))
                 BrainValue("Centroid displacement", "%.5f".format(snapshot.measurement.displacement))
                 BrainValue(
@@ -118,7 +118,7 @@ fun BrainOpenSystemLabScreen() {
                     "%.4f".format(snapshot.measurement.direction.z)
                 )
                 BrainValue("System entry / exit", "${snapshot.measurement.enteredSystem} / ${snapshot.measurement.exitedSystem}")
-                BrainValue("Transfer into / out of A", "${snapshot.measurement.transferredIntoPattern} / ${snapshot.measurement.transferredOutOfPattern}")
+                BrainValue("Pattern membership in / out", "${snapshot.measurement.transferredIntoPattern} / ${snapshot.measurement.transferredOutOfPattern}")
                 BrainValue("Vibration distance", "%.5f".format(snapshot.measurement.vibrationDistance))
                 BrainValue("Refresh elapsed", "%.1f sec".format(snapshot.elapsedRefreshSeconds))
             }
@@ -176,14 +176,23 @@ private fun BrainNetworkCanvas(snapshot: BrainOpenSystemSnapshot) {
         }
         snapshot.units.forEach { unit ->
             val point = points[unit.id] ?: return@forEach
-            val color = when (unit.pattern) {
-                "A" -> BrainCyan
-                "B" -> Color(0xFF4C8F79)
-                else -> Color(0xFF9B805B)
+            val color = when {
+                unit.pattern == snapshot.measurement.patternId -> BrainCyan
+                unit.pattern == "Unclassified" -> BrainMuted
+                else -> naturalPatternColor(unit.pattern)
             }
             drawCircle(color = color, radius = 3.2.dp.toPx(), center = point)
         }
     }
+}
+
+private fun naturalPatternColor(pattern: String): Color {
+    val palette = listOf(
+        Color(0xFF62E6A5), Color(0xFFFFB86B), Color(0xFFB69CFF),
+        Color(0xFFFF7E9D), Color(0xFF70B7FF), Color(0xFFE6D66A)
+    )
+    val index = pattern.removePrefix("P").toIntOrNull()?.minus(1) ?: 0
+    return palette[index.mod(palette.size)]
 }
 
 @Composable
