@@ -12,7 +12,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
@@ -136,6 +138,29 @@ private fun BrainNetworkCanvas(snapshot: BrainOpenSystemSnapshot) {
         Modifier.fillMaxWidth().height(280.dp)
             .background(Color(0xFF0D1729), RoundedCornerShape(12.dp)).padding(8.dp)
     ) {
+        val outline = Path().apply {
+            val cx = size.width * 0.5f
+            val cy = size.height * 0.5f
+            moveTo(cx, cy - size.height * 0.30f)
+            cubicTo(cx - size.width * 0.04f, cy - size.height * 0.43f,
+                cx - size.width * 0.30f, cy - size.height * 0.36f,
+                cx - size.width * 0.31f, cy - size.height * 0.04f)
+            cubicTo(cx - size.width * 0.33f, cy + size.height * 0.22f,
+                cx - size.width * 0.14f, cy + size.height * 0.34f,
+                cx - size.width * 0.015f, cy + size.height * 0.22f)
+            cubicTo(cx + size.width * 0.02f, cy + size.height * 0.32f,
+                cx + size.width * 0.14f, cy + size.height * 0.34f,
+                cx + size.width * 0.30f, cy + size.height * 0.13f)
+            cubicTo(cx + size.width * 0.38f, cy - size.height * 0.04f,
+                cx + size.width * 0.25f, cy - size.height * 0.37f,
+                cx + size.width * 0.04f, cy - size.height * 0.30f)
+            cubicTo(cx + size.width * 0.02f, cy - size.height * 0.35f,
+                cx - size.width * 0.01f, cy - size.height * 0.35f,
+                cx, cy - size.height * 0.30f)
+            close()
+        }
+        drawPath(outline, Color(0xFF536D8D), style = Stroke(width = 2.dp.toPx()))
+
         val points = snapshot.units.associate { unit ->
             unit.id to Offset(
                 size.width * (0.5f + unit.position.x * 0.43f),
@@ -153,8 +178,8 @@ private fun BrainNetworkCanvas(snapshot: BrainOpenSystemSnapshot) {
             val point = points[unit.id] ?: return@forEach
             val color = when (unit.pattern) {
                 "A" -> BrainCyan
-                "B" -> BrainGreen
-                else -> Color(0xFFFFB86B)
+                "B" -> Color(0xFF4C8F79)
+                else -> Color(0xFF9B805B)
             }
             drawCircle(color = color, radius = 3.2.dp.toPx(), center = point)
         }
