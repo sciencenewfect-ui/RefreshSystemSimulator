@@ -288,15 +288,16 @@ class BrainOpenSystemEngine(
 
     private fun brainShapePoint(index: Int, count: Int): BrainPoint {
         // Fill two overlapping hemispheres with bindu instead of placing them on a ring.
-        val hemisphere = if (index % 2 == 0) -1f else 1f
-        val localIndex = index / 2
-        val hemisphereCount = (count + 1) / 2
-        val radial = sqrt((localIndex + 0.5f) / hemisphereCount.toFloat())
-        val angle = localIndex * 2.3999632f + (if (hemisphere > 0f) 0.35f else 0f)
-        val x = hemisphere * 0.29f +
-            kotlin.math.cos(angle) * radial * 0.47f
-        val y = 0.06f + kotlin.math.sin(angle) * radial * 0.55f
-        val z = (random.nextFloat() - 0.5f) * 0.12f
-        return BrainPoint(x.coerceIn(-0.78f, 0.78f), y.coerceIn(-0.52f, 0.64f), z)
+        // Sample inside a two-lobed brain-like silhouette with a narrow central cleft.
+        // This is visual geometry only; it does not encode a biological brain model.
+        val left = index % 2 == 0
+        val side = if (left) -1f else 1f
+        val y = (random.nextFloat() * 2f - 1f) * 0.58f
+        val vertical = (y + 0.58f) / 1.16f
+        val widest = 0.63f * (0.82f + 0.18f * kotlin.math.sin(vertical * Math.PI).toFloat())
+        val localX = 0.045f + random.nextFloat() * (widest - 0.045f)
+        val x = side * localX
+        val z = (random.nextFloat() - 0.5f) * 0.10f
+        return BrainPoint(x, y + 0.02f, z)
     }
 }
