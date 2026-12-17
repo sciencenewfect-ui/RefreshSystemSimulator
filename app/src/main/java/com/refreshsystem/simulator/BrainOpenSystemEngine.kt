@@ -211,6 +211,8 @@ class BrainOpenSystemEngine(
                 if (pattern == TRACKED_PATTERN) transferredOut++
                 if (nextPattern == TRACKED_PATTERN) transferredIn++
                 pattern = nextPattern
+                // A transfer changes the unit's pattern region, not its identity.
+                position = randomBrainPoint(nextPattern)
             }
 
             if (random.nextFloat() < EXIT_RATE * dt * 60f) {
