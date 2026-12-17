@@ -237,20 +237,12 @@ class BrainOpenSystemEngine(
         val activeIds = updated.filter { it.isInside }.map { it.id }.toSet()
         connections.removeAll { it.fromId !in activeIds || it.toId !in activeIds }
 
-        // Entrants immediately reconnect to their nearest active neighbours,
-        // so exchange with the environment does not dissolve the system network.
-        val existingIds = units.map { it.id }.toSet()
-        updated.filter { it.isInside && it.id !in existingIds }.forEach { entrant ->
-            updated.filter { it.isInside && it.id != entrant.id }
-                .sortedBy { distanceSquared(it.position, entrant.position) }
-                .take(3)
-                .forEach { neighbour ->
-                    connections += BrainConnection(entrant.id, neighbour.id)
-                }
-        }
-
         units.clear()
         units += updated.filter { it.isInside }
+
+        // Rebuild a connected backbone after every exchange. Then add local
+        // nearest-neighbour links to retain a dense network without orphan clusters.
+        rebuildConnections()
 
         val currentMembers = units.filter { it.pattern == TRACKED_PATTERN }
         val currentIds = currentMembers.map { it.id }.toSet()
@@ -277,6 +269,27 @@ class BrainOpenSystemEngine(
         )
         previousCentroid = centroid
         previousPatternMembers = currentIds
+    }
+
+    private fun rebuildConnections() {
+        connections.clear()
+        val ordered = units.sortedBy { it.id }
+        for (index in 1 until ordered.size) {
+            connections += BrainConnection(ordered[index - 1].id, ordered[index].id)
+        }
+        ordered.forEach { unit ->
+            ordered.asSequence()
+                .filter { it.id != unit.id }
+                .sortedBy { distanceSquared(it.position, unit.position) }
+                .take(2)
+                .forEach { neighbour ->
+                    val low = minOf(unit.id, neighbour.id)
+                    val high = maxOf(unit.id, neighbour.id)
+                    if (connections.none { it.fromId == low && it.toId == high || it.fromId == high && it.toId == low }) {
+                        connections += BrainConnection(low, high)
+                    }
+                }
+        }
     }
 
     private fun capturePatternBaseline() {
@@ -316,9 +329,10 @@ class BrainOpenSystemEngine(
         val left = index % 2 == 0
         val side = if (left) -1f else 1f
         val y = (random.nextFloat() * 2f - 1f) * 0.58f
-        val vertical = (y + 0.58f) / 1.16f
-        val widest = 0.63f * (0.82f + 0.18f * kotlin.math.sin(vertical * Math.PI).toFloat())
-        val localX = 0.045f + random.nextFloat() * (widest - 0.045f)
+        val vertical = ((y + 0.58f) / 1.16f).coerceIn(0f, 1f)
+        val lobeWidth = kotlin.math.sqrt(kotlin.math.sin(vertical * Math.PI).coerceAtLeast(0.0)).toFloat()
+        val widest = 0.62f * lobeWidth
+        val localX = 0.035f + random.nextFloat() * (widest - 0.035f).coerceAtLeast(0f)
         val x = side * localX
         val z = (random.nextFloat() - 0.5f) * 0.10f
         return BrainPoint(x, y + 0.02f, z)
