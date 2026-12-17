@@ -1,0 +1,290 @@
+package com.refreshsystem.simulator
+
+import kotlin.math.sqrt
+import kotlin.random.Random
+
+/**
+ * Experimental abstract Open System model.
+ *
+ * Atoms/molecules are computational units, not a molecular-physics simulation.
+ * Rates below are provisional simulation parameters, not claims of Refresh Theory.
+ */
+data class BrainPoint(
+    val x: Float,
+    val y: Float,
+    val z: Float
+) {
+    operator fun plus(other: BrainPoint) = BrainPoint(x + other.x, y + other.y, z + other.z)
+    operator fun minus(other: BrainPoint) = BrainPoint(x - other.x, y - other.y, z - other.z)
+    operator fun times(scale: Float) = BrainPoint(x * scale, y * scale, z * scale)
+
+    fun magnitude(): Float = sqrt(x * x + y * y + z * z)
+}
+
+enum class BrainSystemPhase {
+    FORMING,
+    SETTLING,
+    REFRESHING
+}
+
+data class BrainUnit(
+    val id: Long,
+    val position: BrainPoint,
+    val pattern: String,
+    val isInside: Boolean = true
+)
+
+data class BrainConnection(
+    val fromId: Long,
+    val toId: Long
+)
+
+data class BrainPatternMeasurement(
+    val patternId: String = "A",
+    val memberCount: Int = 0,
+    val membershipChangePercent: Float = 0f,
+    val centroid: BrainPoint = BrainPoint(0f, 0f, 0f),
+    val direction: BrainPoint = BrainPoint(0f, 0f, 0f),
+    val displacement: Float = 0f,
+    val enteredSystem: Int = 0,
+    val exitedSystem: Int = 0,
+    val transferredIntoPattern: Int = 0,
+    val transferredOutOfPattern: Int = 0,
+    val vibrationDistance: Float = 0f
+)
+
+data class BrainOpenSystemSnapshot(
+    val phase: BrainSystemPhase,
+    val formationProgress: Float,
+    val settleSecondsRemaining: Float,
+    val elapsedRefreshSeconds: Float,
+    val units: List<BrainUnit>,
+    val connections: List<BrainConnection>,
+    val measurement: BrainPatternMeasurement,
+    val speedMultiplier: Float
+)
+
+/**
+ * A single tracked pattern (A) exists alongside untracked patterns (B and C).
+ * Each refresh step evaluates every in-system unit. The independent event
+ * probabilities are experimental controls and can be changed after testing.
+ */
+class BrainOpenSystemEngine(
+    private val seed: Int = 42,
+    private val targetUnitCount: Int =  90,
+    private val formationDurationSeconds: Float = 8f,
+    private val settleDurationSeconds: Float = 8f
+) {
+    companion object {
+        private const val TRACKED_PATTERN = "A"
+        private const val VIBRATION_RATE = 0.018f
+        private const val TRANSFER_RATE = 0.008f
+        private const val EXIT_RATE = 0.003f
+        private const val ENTRY_PATTERN_A_RATE = 0.34f
+    }
+
+    private val random = Random(seed)
+    private var nextId = 1L
+    private var elapsedFormation = 0f
+    private var elapsedSettle = 0f
+    private var elapsedRefresh = 0f
+    private var speedMultiplier = 1f
+    private var phase = BrainSystemPhase.FORMING
+    private val units = mutableListOf<BrainUnit>()
+    private val connections = mutableListOf<BrainConnection>()
+    private var previousCentroid = BrainPoint(0f, 0f, 0f)
+    private var previousPatternMembers = emptySet<Long>()
+    private var lastMeasurement = BrainPatternMeasurement()
+
+    init {
+        require(targetUnitCount >= 12) { "Brain model needs at least 12 units." }
+        require(formationDurationSeconds > 0f)
+        require(settleDurationSeconds >= 0f)
+    }
+
+    fun setSpeedMultiplier(value: Float) {
+        speedMultiplier = value.coerceIn(1f, 4f)
+    }
+
+    fun increaseSpeed() {
+        setSpeedMultiplier(speedMultiplier + 0.5f)
+    }
+
+    fun reset() {
+        nextId = 1L
+        elapsedFormation = 0f
+        elapsedSettle = 0f
+        elapsedRefresh = 0f
+        speedMultiplier = 1f
+        phase = BrainSystemPhase.FORMING
+        units.clear()
+        connections.clear()
+        previousCentroid = BrainPoint(0f, 0f, 0f)
+        previousPatternMembers = emptySet()
+        lastMeasurement = BrainPatternMeasurement()
+    }
+
+    fun snapshot(): BrainOpenSystemSnapshot = BrainOpenSystemSnapshot(
+        phase = phase,
+        formationProgress = (elapsedFormation / formationDurationSeconds).coerceIn(0f, 1f),
+        settleSecondsRemaining = (settleDurationSeconds - elapsedSettle).coerceAtLeast(0f),
+        elapsedRefreshSeconds = elapsedRefresh,
+        units = units.toList(),
+        connections = connections.toList(),
+        measurement = lastMeasurement,
+        speedMultiplier = speedMultiplier
+    )
+
+    fun step(realDeltaSeconds: Float): BrainOpenSystemSnapshot {
+        val dt = realDeltaSeconds.coerceIn(0f, 0.25f) * speedMultiplier
+        when (phase) {
+            BrainSystemPhase.FORMING -> advanceFormation(dt)
+            BrainSystemPhase.SETTLING -> {
+                elapsedSettle += dt
+                if (elapsedSettle >= settleDurationSeconds) {
+                    phase = BrainSystemPhase.REFRESHING
+                    capturePatternBaseline()
+                }
+            }
+            BrainSystemPhase.REFRESHING -> refresh(dt)
+        }
+        return snapshot()
+    }
+
+    private fun advanceFormation(dt: Float) {
+        elapsedFormation = (elapsedFormation + dt).coerceAtMost(formationDurationSeconds)
+        val progress = elapsedFormation / formationDurationSeconds
+        val desiredCount = (targetUnitCount * progress).toInt().coerceIn(0, targetUnitCount)
+
+        while (units.size < desiredCount) {
+            val index = units.size
+            val point = brainShapePoint(index, targetUnitCount)
+            val pattern = when (index % 3) {
+                0 -> "A"
+                1 -> "B"
+                else -> "C"
+            }
+            units += BrainUnit(nextId++, point, pattern)
+            if (index > 0) {
+                // Formation connections are added progressively as nearby bindu appear.
+                val previous = units[index - 1]
+                connections += BrainConnection(previous.id, units[index].id)
+                if (index > 2 && index % 2 == 0) {
+                    connections += BrainConnection(units[index - 2].id, units[index].id)
+                }
+            }
+        }
+
+        if (elapsedFormation >= formationDurationSeconds && units.size == targetUnitCount) {
+            phase = if (settleDurationSeconds == 0f) BrainSystemPhase.REFRESHING
+            else BrainSystemPhase.SETTLING
+            if (phase == BrainSystemPhase.REFRESHING) capturePatternBaseline()
+        }
+    }
+
+    private fun refresh(dt: Float) {
+        elapsedRefresh += dt
+        var entered = 0
+        var exited = 0
+        var transferredIn = 0
+        var transferredOut = 0
+        var vibrationTotal = 0f
+
+        // Every unit is examined in each refresh step; independent events may occur together.
+        val updated = units.map { unit ->
+            if (!unit.isInside) return@map unit
+
+            var position = unit.position
+            var pattern = unit.pattern
+
+            if (random.nextFloat() < VIBRATION_RATE * dt * 60f) {
+                val shift = randomVector(0.012f)
+                position += shift
+                vibrationTotal += shift.magnitude()
+            }
+
+            if (random.nextFloat() < TRANSFER_RATE * dt * 60f) {
+                val nextPattern = listOf("A", "B", "C").filter { it != pattern }.random(random)
+                if (pattern == TRACKED_PATTERN) transferredOut++
+                if (nextPattern == TRACKED_PATTERN) transferredIn++
+                pattern = nextPattern
+            }
+
+            if (random.nextFloat() < EXIT_RATE * dt * 60f) {
+                exited++
+                return@map unit.copy(position = position, pattern = pattern, isInside = false)
+            }
+            unit.copy(position = position, pattern = pattern)
+        }.toMutableList()
+
+        // Each system exit is paired with a new entrant, preserving total population.
+        repeat(exited) {
+            val newPattern = if (random.nextFloat() < ENTRY_PATTERN_A_RATE) "A"
+            else if (random.nextBoolean()) "B" else "C"
+            updated += BrainUnit(nextId++, randomBrainPoint(), newPattern)
+            entered++
+        }
+        units.clear()
+        units += updated.filter { it.isInside }
+
+        val currentMembers = units.filter { it.pattern == TRACKED_PATTERN }
+        val currentIds = currentMembers.map { it.id }.toSet()
+        val centroid = centroidOf(currentMembers.map { it.position })
+        val direction = centroid - previousCentroid
+        val displacement = direction.magnitude()
+        val unionSize = (currentIds + previousPatternMembers).size
+        val changed = (currentIds - previousPatternMembers).size +
+            (previousPatternMembers - currentIds).size
+        val changePercent = if (unionSize == 0) 0f else changed * 100f / unionSize
+
+        lastMeasurement = BrainPatternMeasurement(
+            patternId = TRACKED_PATTERN,
+            memberCount = currentMembers.size,
+            membershipChangePercent = changePercent,
+            centroid = centroid,
+            direction = direction,
+            displacement = displacement,
+            enteredSystem = entered,
+            exitedSystem = exited,
+            transferredIntoPattern = transferredIn,
+            transferredOutOfPattern = transferredOut,
+            vibrationDistance = vibrationTotal
+        )
+        previousCentroid = centroid
+        previousPatternMembers = currentIds
+    }
+
+    private fun capturePatternBaseline() {
+        val members = units.filter { it.pattern == TRACKED_PATTERN }
+        previousCentroid = centroidOf(members.map { it.position })
+        previousPatternMembers = members.map { it.id }.toSet()
+    }
+
+    private fun centroidOf(points: List<BrainPoint>): BrainPoint {
+        if (points.isEmpty()) return BrainPoint(0f, 0f, 0f)
+        val sum = points.fold(BrainPoint(0f, 0f, 0f)) { acc, point -> acc + point }
+        return sum * (1f / points.size)
+    }
+
+    private fun randomVector(maxMagnitude: Float) = BrainPoint(
+        (random.nextFloat() * 2f - 1f) * maxMagnitude,
+        (random.nextFloat() * 2f - 1f) * maxMagnitude,
+        (random.nextFloat() * 2f - 1f) * maxMagnitude
+    )
+
+    private fun randomBrainPoint(): BrainPoint {
+        val index = random.nextInt(targetUnitCount)
+        return brainShapePoint(index, targetUnitCount) + randomVector(0.025f)
+    }
+
+    private fun brainShapePoint(index: Int, count: Int): BrainPoint {
+        // Elliptical two-lobed outline used only to position the visualization bindu.
+        val t = index.toFloat() / count
+        val angle = t * (Math.PI * 2.0).toFloat()
+        val lobe = if (index % 2 == 0) 1f else -1f
+        val x = kotlin.math.cos(angle) * 0.78f
+        val y = kotlin.math.sin(angle) * 0.58f + 0.10f
+        val z = lobe * (0.10f + random.nextFloat() * 0.10f)
+        return BrainPoint(x, y, z)
+    }
+}
