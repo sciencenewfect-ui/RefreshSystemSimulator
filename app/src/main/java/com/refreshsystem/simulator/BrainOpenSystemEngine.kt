@@ -166,11 +166,13 @@ class BrainOpenSystemEngine(
             }
             units += BrainUnit(nextId++, point, pattern)
             if (index > 0) {
-                // Formation connections are added progressively as nearby bindu appear.
-                val previous = units[index - 1]
-                connections += BrainConnection(previous.id, units[index].id)
-                if (index > 2 && index % 2 == 0) {
-                    connections += BrainConnection(units[index - 2].id, units[index].id)
+                // Connect each new bindu to its nearest existing neighbours,
+                // producing a filled network rather than a single circular chain.
+                val neighbours = units.dropLast(1)
+                    .sortedBy { distanceSquared(it.position, point) }
+                    .take(3)
+                neighbours.forEach { neighbour ->
+                    connections += BrainConnection(neighbour.id, units[index].id)
                 }
             }
         }
@@ -277,14 +279,24 @@ class BrainOpenSystemEngine(
         return brainShapePoint(index, targetUnitCount) + randomVector(0.025f)
     }
 
+    private fun distanceSquared(a: BrainPoint, b: BrainPoint): Float {
+        val dx = a.x - b.x
+        val dy = a.y - b.y
+        val dz = a.z - b.z
+        return dx * dx + dy * dy + dz * dz
+    }
+
     private fun brainShapePoint(index: Int, count: Int): BrainPoint {
-        // Elliptical two-lobed outline used only to position the visualization bindu.
-        val t = index.toFloat() / count
-        val angle = t * (Math.PI * 2.0).toFloat()
-        val lobe = if (index % 2 == 0) 1f else -1f
-        val x = kotlin.math.cos(angle) * 0.78f
-        val y = kotlin.math.sin(angle) * 0.58f + 0.10f
-        val z = lobe * (0.10f + random.nextFloat() * 0.10f)
-        return BrainPoint(x, y, z)
+        // Fill two overlapping hemispheres with bindu instead of placing them on a ring.
+        val hemisphere = if (index % 2 == 0) -1f else 1f
+        val localIndex = index / 2
+        val hemisphereCount = (count + 1) / 2
+        val radial = sqrt((localIndex + 0.5f) / hemisphereCount.toFloat())
+        val angle = localIndex * 2.3999632f + (if (hemisphere > 0f) 0.35f else 0f)
+        val x = hemisphere * 0.29f +
+            kotlin.math.cos(angle) * radial * 0.47f
+        val y = 0.06f + kotlin.math.sin(angle) * radial * 0.55f
+        val z = (random.nextFloat() - 0.5f) * 0.12f
+        return BrainPoint(x.coerceIn(-0.78f, 0.78f), y.coerceIn(-0.52f, 0.64f), z)
     }
 }
