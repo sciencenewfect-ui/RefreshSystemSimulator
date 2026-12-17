@@ -200,9 +200,16 @@ class BrainOpenSystemEngine(
             var pattern = unit.pattern
 
             if (random.nextFloat() < VIBRATION_RATE * dt * 60f) {
-                val shift = randomVector(0.012f)
-                position += shift
-                vibrationTotal += shift.magnitude()
+                val shift = randomVector(0.006f)
+                val candidate = position + shift
+                // Keep vibration inside the brain envelope and on the same hemisphere.
+                val side = if (position.x < 0f) -1f else 1f
+                position = BrainPoint(
+                    side * kotlin.math.abs(candidate.x).coerceIn(0.045f, 0.63f),
+                    candidate.y.coerceIn(-0.56f, 0.60f),
+                    candidate.z.coerceIn(-0.08f, 0.08f)
+                )
+                vibrationTotal += (position - unit.position).magnitude()
             }
 
             if (random.nextFloat() < TRANSFER_RATE * dt * 60f) {
@@ -226,6 +233,22 @@ class BrainOpenSystemEngine(
             updated += BrainUnit(nextId++, randomBrainPoint(), newPattern)
             entered++
         }
+
+        val activeIds = updated.filter { it.isInside }.map { it.id }.toSet()
+        connections.removeAll { it.fromId !in activeIds || it.toId !in activeIds }
+
+        // Entrants immediately reconnect to their nearest active neighbours,
+        // so exchange with the environment does not dissolve the system network.
+        val existingIds = units.map { it.id }.toSet()
+        updated.filter { it.isInside && it.id !in existingIds }.forEach { entrant ->
+            updated.filter { it.isInside && it.id != entrant.id }
+                .sortedBy { distanceSquared(it.position, entrant.position) }
+                .take(3)
+                .forEach { neighbour ->
+                    connections += BrainConnection(entrant.id, neighbour.id)
+                }
+        }
+
         units.clear()
         units += updated.filter { it.isInside }
 
