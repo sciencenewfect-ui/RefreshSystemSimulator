@@ -77,10 +77,10 @@ class BrainOpenSystemEngine(
 ) {
     companion object {
         private const val TRACKED_PATTERN = "A"
-        private const val VIBRATION_RATE = 0.018f
-        private const val TRANSFER_RATE = 0.008f
-        private const val EXIT_RATE = 0.003f
+        private const val TRANSFER_RATE = 0.010f
+        private const val EXIT_RATE = 0.020f
         private const val ENTRY_PATTERN_A_RATE = 0.34f
+        private const val INTERNAL_REARRANGEMENT_RATE = 0.012f
     }
 
     private val random = Random(seed)
@@ -158,12 +158,13 @@ class BrainOpenSystemEngine(
 
         while (units.size < desiredCount) {
             val index = units.size
-            val point = brainShapePoint(index, targetUnitCount)
-            val pattern = when (index % 3) {
-                0 -> "A"
-                1 -> "B"
+            val pattern = when {
+                index % 4 == 0 -> "A"
+                index % 4 == 1 -> "A"
+                index % 4 == 2 -> "B"
                 else -> "C"
             }
+            val point = brainShapePoint(index, targetUnitCount, pattern)
             units += BrainUnit(nextId++, point, pattern)
             if (index > 0) {
                 // Connect each new bindu to its nearest existing neighbours,
@@ -199,18 +200,11 @@ class BrainOpenSystemEngine(
             var position = unit.position
             var pattern = unit.pattern
 
-            if (random.nextFloat() < VIBRATION_RATE * dt * 60f) {
-                val shift = randomVector(0.006f)
-                val candidate = position + shift
-                // Keep vibration inside the brain envelope and on the same hemisphere.
-                val side = if (position.x < 0f) -1f else 1f
-                position = BrainPoint(
-                    side * kotlin.math.abs(candidate.x).coerceIn(0.045f, 0.63f),
-                    candidate.y.coerceIn(-0.56f, 0.60f),
-                    candidate.z.coerceIn(-0.08f, 0.08f)
-                )
-                vibrationTotal += (position - unit.position).magnitude()
-            }
+            // Every unit has a small continuous vibration on every refresh tick.
+            val shift = randomVector(0.0018f)
+            val candidate = position + shift
+            position = keepInsideBrain(candidate, pattern)
+            vibrationTotal += (position - unit.position).magnitude()
 
             if (random.nextFloat() < TRANSFER_RATE * dt * 60f) {
                 val nextPattern = listOf("A", "B", "C").filter { it != pattern }.random(random)
@@ -226,11 +220,27 @@ class BrainOpenSystemEngine(
             unit.copy(position = position, pattern = pattern)
         }.toMutableList()
 
-        // Each system exit is paired with a new entrant, preserving total population.
+        // Internal rearrangement: exchange positions of two units in the same
+        // pattern. Membership and pattern identity remain intact.
+        val patternGroups = updated.filter { it.isInside }.groupBy { it.pattern }
+        patternGroups.values.forEach { group ->
+            if (group.size > 1 && random.nextFloat() < INTERNAL_REARRANGEMENT_RATE * dt * 60f) {
+                val firstIndex = updated.indexOfFirst { it.id == group[0].id }
+                val secondIndex = updated.indexOfFirst { it.id == group[1].id }
+                if (firstIndex >= 0 && secondIndex >= 0) {
+                    val first = updated[firstIndex]
+                    val second = updated[secondIndex]
+                    updated[firstIndex] = first.copy(position = second.position)
+                    updated[secondIndex] = second.copy(position = first.position)
+                }
+            }
+        }
+
+        // Each system exit is paired with a new entrant in the same refresh step.
         repeat(exited) {
             val newPattern = if (random.nextFloat() < ENTRY_PATTERN_A_RATE) "A"
             else if (random.nextBoolean()) "B" else "C"
-            updated += BrainUnit(nextId++, randomBrainPoint(), newPattern)
+            updated += BrainUnit(nextId++, randomBrainPoint(newPattern), newPattern)
             entered++
         }
 
@@ -279,9 +289,9 @@ class BrainOpenSystemEngine(
         }
         ordered.forEach { unit ->
             ordered.asSequence()
-                .filter { it.id != unit.id }
+                .filter { it.id != unit.id && it.pattern == unit.pattern }
                 .sortedBy { distanceSquared(it.position, unit.position) }
-                .take(2)
+                .take(3)
                 .forEach { neighbour ->
                     val low = minOf(unit.id, neighbour.id)
                     val high = maxOf(unit.id, neighbour.id)
@@ -310,9 +320,20 @@ class BrainOpenSystemEngine(
         (random.nextFloat() * 2f - 1f) * maxMagnitude
     )
 
-    private fun randomBrainPoint(): BrainPoint {
+    private fun randomBrainPoint(pattern: String): BrainPoint {
         val index = random.nextInt(targetUnitCount)
-        return brainShapePoint(index, targetUnitCount) + randomVector(0.025f)
+        return brainShapePoint(index, targetUnitCount, pattern) + randomVector(0.008f)
+    }
+
+    private fun keepInsideBrain(point: BrainPoint, pattern: String): BrainPoint {
+        val side = if (pattern == "A") -1f else 1f
+        val xMin = if (pattern == "A") -0.62f else 0.045f
+        val xMax = if (pattern == "A") -0.045f else 0.62f
+        return BrainPoint(
+            point.x.coerceIn(xMin, xMax),
+            point.y.coerceIn(-0.56f, 0.60f),
+            point.z.coerceIn(-0.08f, 0.08f)
+        )
     }
 
     private fun distanceSquared(a: BrainPoint, b: BrainPoint): Float {
@@ -322,19 +343,18 @@ class BrainOpenSystemEngine(
         return dx * dx + dy * dy + dz * dz
     }
 
-    private fun brainShapePoint(index: Int, count: Int): BrainPoint {
-        // Fill two overlapping hemispheres with bindu instead of placing them on a ring.
-        // Sample inside a two-lobed brain-like silhouette with a narrow central cleft.
-        // This is visual geometry only; it does not encode a biological brain model.
-        val left = index % 2 == 0
-        val side = if (left) -1f else 1f
+    private fun brainShapePoint(index: Int, count: Int, pattern: String): BrainPoint {
+        // Two recognizable hemispheres with a central cleft and rounded frontal/occipital lobes.
+        // Pattern A occupies the left hemisphere for clear single-pattern observation;
+        // B and C share the right hemisphere as untracked patterns.
+        val side = if (pattern == "A") -1f else 1f
         val y = (random.nextFloat() * 2f - 1f) * 0.58f
         val vertical = ((y + 0.58f) / 1.16f).coerceIn(0f, 1f)
         val lobeWidth = kotlin.math.sqrt(kotlin.math.sin(vertical * Math.PI).coerceAtLeast(0.0)).toFloat()
         val widest = 0.62f * lobeWidth
-        val localX = 0.035f + random.nextFloat() * (widest - 0.035f).coerceAtLeast(0f)
+        val localX = 0.055f + random.nextFloat() * (widest - 0.055f).coerceAtLeast(0f)
         val x = side * localX
-        val z = (random.nextFloat() - 0.5f) * 0.10f
+        val z = (random.nextFloat() - 0.5f) * 0.06f
         return BrainPoint(x, y + 0.02f, z)
     }
 }
