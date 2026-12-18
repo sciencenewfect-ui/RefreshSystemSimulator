@@ -50,7 +50,7 @@ private val NBg=Color(0xFF091321); private val NPanel=Color(0xFF142338); private
   val group=state.particles.filter{it.id in state.largestGroupIds};if(group.isNotEmpty()){
    val minX=group.minOf{it.x};val maxX=group.maxOf{it.x};val minY=group.minOf{it.y};val maxY=group.maxOf{it.y};val spanX=(maxX-minX).coerceAtLeast(.02f);val spanY=(maxY-minY).coerceAtLeast(.02f);val scale=minOf((size.width-36.dp.toPx())/spanX,(size.height-36.dp.toPx())/spanY);val cx=(minX+maxX)*.5f;val cy=(minY+maxY)*.5f;val center=Offset(size.width*.5f,size.height*.5f);val pts=group.associate{it.id to Offset(center.x+(it.x-cx)*scale,center.y+(it.y-cy)*scale)}
    state.links.filter{it.a in pts&&it.b in pts}.forEach{val a=pts[it.a]!!;val b=pts[it.b]!!;drawLine(Color(0xFFFFC66D).copy(alpha=.75f),a,b,1.4.dp.toPx())};group.forEach{p->drawCircle(Color(0xFFFFC66D),3.6.dp.toPx(),pts[p.id]!!)};drawCircle(Color.White.copy(alpha=.5f),4.dp.toPx(),center,style=Stroke(1.dp.toPx()))
-  }else drawContext.canvas.nativeCanvas.drawText("No connected structure detected",18f,size.height*.5f,android.graphics.Paint().apply{color=android.graphics.Color.WHITE;textSize=14f})
+  }else drawCircle(NMuted,5.dp.toPx(),Offset(size.width*.5f,size.height*.5f))
  }
 }
 @Composable private fun HistoryChart(history:List<OpenHistoryPoint>){
