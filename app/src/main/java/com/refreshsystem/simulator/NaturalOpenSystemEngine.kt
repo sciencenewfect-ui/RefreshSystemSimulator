@@ -19,7 +19,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=150) {
  fun step(rawDt:Float):OpenSnapshot {
   val dt=rawDt.coerceIn(0f,.06f); if(dt<=0f)return snapshot(); seconds+=dt
   val oldParticles=particles.toList(); val oldOccupiedCells=occupiedCells(oldParticles); val oldOccupiedRegionCenter=occupiedCellCenter(oldOccupiedCells); val oldSystemCenter=centroid(particles); val oldLargest=largest(particles.map{it.id},links); val oldPatternCells=normalizedPatternCells(particles.filter{it.id in oldLargest}); val oldCenter=centroid(particles.filter{it.id in oldLargest}); val energyIn=if(sourcesOn)2.4f*dt else 0f; storedEnergy+=energyIn
-  val oldLinks=links.associateBy{key(it.a,it.b)}; val moved=mutableListOf<OpenParticle>(); var exited=0; var replaced=0; var refreshed=0; var refreshShiftTotal=0f; var refreshShiftXTotal=0f; var refreshShiftYTotal=0f
+  val oldLinks=links.associateBy{key(it.a,it.b)}; val replacementIds=mutableMapOf<Long,Long>(); val moved=mutableListOf<OpenParticle>(); var exited=0; var replaced=0; var refreshed=0; var refreshShiftTotal=0f; var refreshShiftXTotal=0f; var refreshShiftYTotal=0f
   // Hypothesis under test: no imposed global drift, center-attractor, shape lock, or preferred direction. Any net motion must emerge from particle motion and exchange.
   val interactionForce=particles.associate{it.id to (0f to 0f)}.toMutableMap()
   for(i in particles.indices)for(j in i+1 until particles.size){
@@ -39,17 +39,19 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=150) {
    val vy=(p.vy+force.second*dt+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.65f,.65f)
    val nx=p.x+(vx+driftX)*dt; val ny=p.y+(vy+driftY)*dt
    val localRefresh = sourcesOn && random.nextFloat() < .04f*dt
-   if(localRefresh && moved.size<capacity){ val refreshAngle=random.nextFloat()*6.2831855f; val refreshDistance=random.nextFloat()*.18f
-    val nxr=(p.x+driftX*dt+kotlin.math.cos(refreshAngle)*refreshDistance).coerceIn(-.98f,.98f); val nyr=(p.y+driftY*dt+kotlin.math.sin(refreshAngle)*refreshDistance).coerceIn(-.98f,.98f); val dxr=nxr-p.x; val dyr=nyr-p.y; refreshShiftTotal+=kotlin.math.sqrt(dxr*dxr+dyr*dyr); refreshShiftXTotal+=dxr; refreshShiftYTotal+=dyr; moved+=particle(nxr,nyr,(p.energy*.35f).coerceAtLeast(.15f)); replaced++; refreshed++ }
+   if(localRefresh && moved.size<capacity){ val refreshAngle=random.nextFloat()*6.2831855f; val refreshDistance=.025f+random.nextFloat()*.015f
+    val nxr=(p.x+driftX*dt+kotlin.math.cos(refreshAngle)*refreshDistance).coerceIn(-.98f,.98f); val nyr=(p.y+driftY*dt+kotlin.math.sin(refreshAngle)*refreshDistance).coerceIn(-.98f,.98f); val dxr=nxr-p.x; val dyr=nyr-p.y; refreshShiftTotal+=kotlin.math.sqrt(dxr*dxr+dyr*dyr); refreshShiftXTotal+=dxr; refreshShiftYTotal+=dyr; val fresh=particle(nxr,nyr,(p.energy*.35f).coerceAtLeast(.15f)); replacementIds[p.id]=fresh.id; moved+=fresh; replaced++; refreshed++ }
    else if(kotlin.math.abs(nx)>1.02f||kotlin.math.abs(ny)>1.02f||p.age>42f){exited++;if(sourcesOn&&moved.size<capacity){moved+=particle(if(random.nextBoolean())-1f else 1f,random.nextFloat()*1.8f-.9f,.4f);replaced++}}
    else moved+=p.copy(x=nx,y=ny,vx=vx*(if(storedEnergy>.02f).994f else .965f),vy=vy*(if(storedEnergy>.02f).994f else .965f),energy=(p.energy+drive*.012f*dt).coerceAtMost(1.5f),age=p.age+dt)
   }
   var entered=replaced
   if(sourcesOn)repeat(random.nextInt(0,5)){if(moved.size<capacity&&random.nextFloat()<.65f){val edge=random.nextInt(4);val x=if(edge==0)-1f else if(edge==1)1f else random.nextFloat()*1.8f-.9f;val y=if(edge==2)-1f else if(edge==3)1f else random.nextFloat()*1.8f-.9f;moved+=particle(x,y,.55f);entered++}}
   particles.clear();particles.addAll(moved)
+  // Carry connection lineage across a local particle replacement; this preserves relationships, not the W geometry.
+  val retainedLinkKeys=links.map{link->key(replacementIds[link.a]?:link.a,replacementIds[link.b]?:link.b)}.toSet()
   val next=mutableListOf<OpenLink>();var formed=0
   for(i in particles.indices)for(j in i+1 until particles.size){val a=particles[i];val b=particles[j];val k=key(a.id,b.id);val dx=a.x-b.x;val dy=a.y-b.y;val d2=dx*dx+dy*dy
-   if(k in oldLinks){if(d2<.16f*.16f&&random.nextFloat()>.10f*dt)next+=OpenLink(a.id,b.id)}
+   if(k in retainedLinkKeys){if(d2<.16f*.16f&&random.nextFloat()>.10f*dt)next+=OpenLink(a.id,b.id)}
    else if(d2<.13f*.13f&&storedEnergy>.1f&&random.nextFloat()<.9f*dt){next+=OpenLink(a.id,b.id);formed++}
   }
   links.clear();links.addAll(next);val loss=minOf(storedEnergy,energyIn*.45f+particles.size*dt*.0012f+formed*.001f);storedEnergy=(storedEnergy-loss).coerceAtLeast(0f)
