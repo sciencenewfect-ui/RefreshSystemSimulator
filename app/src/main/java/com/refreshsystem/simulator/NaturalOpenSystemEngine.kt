@@ -11,9 +11,9 @@ data class OpenSnapshot(val particles:List<OpenParticle>,val links:List<OpenLink
 class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=150) {
  private val random=Random(seed); private val particles=mutableListOf<OpenParticle>(); private val links=mutableListOf<OpenLink>()
  private var nextId=1L; private var sourcesOn=true; private var seconds=0f; private var storedEnergy=45f; private var metrics=OpenMetrics()
- init { repeat(85){particles+=particle(random.nextFloat()*1.5f-.75f,random.nextFloat()*1.5f-.75f,random.nextFloat()*.5f)} }
+ init { repeat(random.nextInt(60,111)){particles+=particle(random.nextFloat()*1.8f-.9f,random.nextFloat()*1.8f-.9f,random.nextFloat()*.8f)} }
  fun setSources(on:Boolean){sourcesOn=on}
- fun reset(){particles.clear();links.clear();nextId=1L;seconds=0f;storedEnergy=45f;sourcesOn=true;repeat(85){particles+=particle(random.nextFloat()*1.5f-.75f,random.nextFloat()*1.5f-.75f,random.nextFloat()*.5f)};metrics=OpenMetrics()}
+ fun reset(){particles.clear();links.clear();nextId=1L;seconds=0f;storedEnergy=45f;sourcesOn=true;repeat(random.nextInt(60,111)){particles+=particle(random.nextFloat()*1.8f-.9f,random.nextFloat()*1.8f-.9f,random.nextFloat()*.8f)};metrics=OpenMetrics()}
  fun snapshot()=OpenSnapshot(particles.toList(),links.toList(),metrics,sourcesOn)
  fun step(rawDt:Float):OpenSnapshot {
   val dt=rawDt.coerceIn(0f,.06f); if(dt<=0f)return snapshot(); seconds+=dt
@@ -21,16 +21,17 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=150) {
   val oldLinks=links.associateBy{key(it.a,it.b)}; val moved=mutableListOf<OpenParticle>(); var exited=0; var replaced=0; var refreshed=0; var refreshShiftTotal=0f
   particles.forEach{p->
    val drive=(storedEnergy/90f).coerceIn(0f,1.2f); val jitter=if(storedEnergy>.05f).13f else .008f
-   val vx=(p.vx+(random.nextFloat()-.5f)*jitter*dt+(-p.x)*.018f*dt*drive).coerceIn(-.65f,.65f)
-   val vy=(p.vy+(random.nextFloat()-.5f)*jitter*dt+(-p.y)*.018f*dt*drive).coerceIn(-.65f,.65f)
+   val vx=(p.vx+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.65f,.65f)
+   val vy=(p.vy+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.65f,.65f)
    val nx=p.x+vx*dt; val ny=p.y+vy*dt
    val localRefresh = sourcesOn && random.nextFloat() < .04f*dt
-   if(localRefresh && moved.size<capacity){ val nxr=(p.x+(random.nextFloat()-.5f)*.24f).coerceIn(-.98f,.98f); val nyr=(p.y+(random.nextFloat()-.5f)*.24f).coerceIn(-.98f,.98f); val dxr=nxr-p.x; val dyr=nyr-p.y; refreshShiftTotal+=kotlin.math.sqrt(dxr*dxr+dyr*dyr); moved+=particle(nxr,nyr,(p.energy*.35f).coerceAtLeast(.15f)); replaced++; refreshed++ }
+   if(localRefresh && moved.size<capacity){ val refreshAngle=random.nextFloat()*6.2831855f; val refreshDistance=random.nextFloat()*.18f
+    val nxr=(p.x+kotlin.math.cos(refreshAngle)*refreshDistance).coerceIn(-.98f,.98f); val nyr=(p.y+kotlin.math.sin(refreshAngle)*refreshDistance).coerceIn(-.98f,.98f); val dxr=nxr-p.x; val dyr=nyr-p.y; refreshShiftTotal+=kotlin.math.sqrt(dxr*dxr+dyr*dyr); moved+=particle(nxr,nyr,(p.energy*.35f).coerceAtLeast(.15f)); replaced++; refreshed++ }
    else if(kotlin.math.abs(nx)>1.02f||kotlin.math.abs(ny)>1.02f||p.age>42f){exited++;if(sourcesOn&&moved.size<capacity){moved+=particle(if(random.nextBoolean())-1f else 1f,random.nextFloat()*1.8f-.9f,.4f);replaced++}}
    else moved+=p.copy(x=nx,y=ny,vx=vx*(if(storedEnergy>.02f).994f else .965f),vy=vy*(if(storedEnergy>.02f).994f else .965f),energy=(p.energy+drive*.012f*dt).coerceAtMost(1.5f),age=p.age+dt)
   }
   var entered=replaced
-  if(sourcesOn)repeat(2){if(moved.size<capacity&&random.nextFloat()<.65f){val edge=random.nextInt(4);val x=if(edge==0)-1f else if(edge==1)1f else random.nextFloat()*1.8f-.9f;val y=if(edge==2)-1f else if(edge==3)1f else random.nextFloat()*1.8f-.9f;moved+=particle(x,y,.55f);entered++}}
+  if(sourcesOn)repeat(random.nextInt(0,5)){if(moved.size<capacity&&random.nextFloat()<.65f){val edge=random.nextInt(4);val x=if(edge==0)-1f else if(edge==1)1f else random.nextFloat()*1.8f-.9f;val y=if(edge==2)-1f else if(edge==3)1f else random.nextFloat()*1.8f-.9f;moved+=particle(x,y,.55f);entered++}}
   particles.clear();particles.addAll(moved)
   val next=mutableListOf<OpenLink>();var formed=0
   for(i in particles.indices)for(j in i+1 until particles.size){val a=particles[i];val b=particles[j];val k=key(a.id,b.id);val dx=a.x-b.x;val dy=a.y-b.y;val d2=dx*dx+dy*dy
