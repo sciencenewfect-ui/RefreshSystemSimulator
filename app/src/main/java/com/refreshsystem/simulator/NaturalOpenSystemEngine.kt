@@ -1,0 +1,47 @@
+package com.refreshsystem.simulator
+
+import kotlin.random.Random
+
+data class OpenParticle(val id:Long,val x:Float,val y:Float,val vx:Float,val vy:Float,val energy:Float,val age:Float)
+data class OpenLink(val a:Long,val b:Long)
+data class OpenMetrics(val inside:Int=0,val links:Int=0,val clusters:Int=0,val largestPattern:Int=0,val patternChange:Float=0f,val entered:Int=0,val exited:Int=0,val localReplacements:Int=0,val energyAdded:Float=0f,val energyLost:Float=0f,val storedEnergy:Float=0f,val seconds:Float=0f)
+data class OpenSnapshot(val particles:List<OpenParticle>,val links:List<OpenLink>,val metrics:OpenMetrics,val sourcesOn:Boolean)
+
+/** Exploratory open-system toy model. The observation window imposes no target pattern. */
+class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=150) {
+ private val random=Random(seed); private val particles=mutableListOf<OpenParticle>(); private val links=mutableListOf<OpenLink>()
+ private var nextId=1L; private var sourcesOn=true; private var seconds=0f; private var storedEnergy=45f; private var metrics=OpenMetrics()
+ init { repeat(85){particles+=particle(random.nextFloat()*1.5f-.75f,random.nextFloat()*1.5f-.75f,random.nextFloat()*.5f)} }
+ fun setSources(on:Boolean){sourcesOn=on}
+ fun reset(){particles.clear();links.clear();nextId=1L;seconds=0f;storedEnergy=45f;sourcesOn=true;repeat(85){particles+=particle(random.nextFloat()*1.5f-.75f,random.nextFloat()*1.5f-.75f,random.nextFloat()*.5f)};metrics=OpenMetrics()}
+ fun snapshot()=OpenSnapshot(particles.toList(),links.toList(),metrics,sourcesOn)
+ fun step(rawDt:Float):OpenSnapshot {
+  val dt=rawDt.coerceIn(0f,.06f); if(dt<=0f)return snapshot(); seconds+=dt
+  val oldLargest=largest(particles.map{it.id},links); val energyIn=if(sourcesOn)8.5f*dt else 0f; storedEnergy+=energyIn
+  val oldLinks=links.associateBy{key(it.a,it.b)}; val moved=mutableListOf<OpenParticle>(); var exited=0; var replaced=0
+  particles.forEach{p->
+   val drive=(storedEnergy/90f).coerceIn(0f,1.2f); val jitter=if(storedEnergy>.05f).13f else .008f
+   val vx=(p.vx+(random.nextFloat()-.5f)*jitter*dt+(-p.x)*.018f*dt*drive).coerceIn(-.65f,.65f)
+   val vy=(p.vy+(random.nextFloat()-.5f)*jitter*dt+(-p.y)*.018f*dt*drive).coerceIn(-.65f,.65f)
+   val nx=p.x+vx*dt; val ny=p.y+vy*dt
+   if(kotlin.math.abs(nx)>1.02f||kotlin.math.abs(ny)>1.02f||p.age>42f){exited++;if(sourcesOn&&moved.size<capacity){moved+=particle(if(random.nextBoolean())-1f else 1f,random.nextFloat()*1.8f-.9f,.4f);replaced++}}
+   else moved+=p.copy(x=nx,y=ny,vx=vx*(if(storedEnergy>.02f).994f else .965f),vy=vy*(if(storedEnergy>.02f).994f else .965f),energy=(p.energy+drive*.012f*dt).coerceAtMost(1.5f),age=p.age+dt)
+  }
+  var entered=replaced
+  if(sourcesOn)repeat(2){if(moved.size<capacity&&random.nextFloat()<.65f){val edge=random.nextInt(4);val x=if(edge==0)-1f else if(edge==1)1f else random.nextFloat()*1.8f-.9f;val y=if(edge==2)-1f else if(edge==3)1f else random.nextFloat()*1.8f-.9f;moved+=particle(x,y,.55f);entered++}}
+  particles.clear();particles.addAll(moved)
+  val next=mutableListOf<OpenLink>();var formed=0
+  for(i in particles.indices)for(j in i+1 until particles.size){val a=particles[i];val b=particles[j];val k=key(a.id,b.id);val dx=a.x-b.x;val dy=a.y-b.y;val d2=dx*dx+dy*dy
+   if(k in oldLinks){if(d2<.115f*.115f&&random.nextFloat()>.10f*dt)next+=OpenLink(a.id,b.id)}
+   else if(d2<.085f*.085f&&storedEnergy>.1f&&random.nextFloat()<.9f*dt){next+=OpenLink(a.id,b.id);formed++}
+  }
+  links.clear();links.addAll(next);val loss=minOf(storedEnergy,energyIn*.78f+particles.size*dt*.018f+formed*.025f);storedEnergy=(storedEnergy-loss).coerceAtLeast(0f)
+  val newLargest=largest(particles.map{it.id},links);val union=oldLargest union newLargest;val changed=(oldLargest-newLargest).size+(newLargest-oldLargest).size;val groups=components(particles.map{it.id},links)
+  metrics=OpenMetrics(particles.size,links.size,groups.size,groups.maxOfOrNull{it.size}?:0,if(union.isEmpty())0f else changed*100f/union.size,entered,exited,replaced,energyIn,loss,storedEnergy,seconds)
+  return snapshot()
+ }
+ private fun particle(x:Float,y:Float,e:Float)=OpenParticle(nextId++,x,y,(random.nextFloat()-.5f)*.35f,(random.nextFloat()-.5f)*.35f,e,0f)
+ private fun key(a:Long,b:Long):Long{val lo=minOf(a,b);val hi=maxOf(a,b);return(lo shl 32)or(hi and 0xffffffffL)}
+ private fun components(ids:List<Long>,edges:List<OpenLink>):List<Set<Long>>{val adj=ids.associateWith{mutableSetOf<Long>()}.toMutableMap();edges.forEach{if(it.a in adj&&it.b in adj){adj.getValue(it.a).add(it.b);adj.getValue(it.b).add(it.a)}};val seen=mutableSetOf<Long>();val result=mutableListOf<Set<Long>>();ids.forEach{start->if(seen.add(start)){val stack=ArrayDeque<Long>();val group=mutableSetOf<Long>();stack.add(start);while(stack.isNotEmpty()){val id=stack.removeLast();group.add(id);adj[id].orEmpty().forEach{if(seen.add(it))stack.add(it)}};result+=group}};return result}
+ private fun largest(ids:List<Long>,edges:List<OpenLink>)=components(ids,edges).maxByOrNull{it.size}?:emptySet()
+}
