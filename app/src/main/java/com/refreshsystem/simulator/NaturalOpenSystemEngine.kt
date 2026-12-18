@@ -40,12 +40,12 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=150) {
    val nx=p.x+(vx+driftX)*dt; val ny=p.y+(vy+driftY)*dt
    val localRefresh = sourcesOn && random.nextFloat() < .04f*dt
    if(localRefresh && moved.size<capacity){ val refreshAngle=random.nextFloat()*6.2831855f; val refreshDistance=.025f+random.nextFloat()*.015f
-    val nxr=(p.x+driftX*dt+kotlin.math.cos(refreshAngle)*refreshDistance).coerceIn(-.98f,.98f); val nyr=(p.y+driftY*dt+kotlin.math.sin(refreshAngle)*refreshDistance).coerceIn(-.98f,.98f); val dxr=nxr-p.x; val dyr=nyr-p.y; refreshShiftTotal+=kotlin.math.sqrt(dxr*dxr+dyr*dyr); refreshShiftXTotal+=dxr; refreshShiftYTotal+=dyr; val fresh=particle(nxr,nyr,(p.energy*.35f).coerceAtLeast(.15f)); replacementIds[p.id]=fresh.id; moved+=fresh; replaced++; refreshed++ }
+    val nxr=(p.x+driftX*dt+kotlin.math.cos(refreshAngle)*refreshDistance).coerceIn(-.98f,.98f); val nyr=(p.y+driftY*dt+kotlin.math.sin(refreshAngle)*refreshDistance).coerceIn(-.98f,.98f); val dxr=nxr-p.x; val dyr=nyr-p.y; refreshShiftTotal+=kotlin.math.sqrt(dxr*dxr+dyr*dyr); refreshShiftXTotal+=dxr; refreshShiftYTotal+=dyr; val fresh=particle(nxr,nyr,(p.energy*.35f).coerceAtLeast(.15f)).copy(vx=p.vx,vy=p.vy,age=p.age); replacementIds[p.id]=fresh.id; moved+=fresh; replaced++; refreshed++ }
    else if(kotlin.math.abs(nx)>1.02f||kotlin.math.abs(ny)>1.02f||p.age>42f){exited++;if(sourcesOn&&moved.size<capacity){moved+=particle(if(random.nextBoolean())-1f else 1f,random.nextFloat()*1.8f-.9f,.4f);replaced++}}
    else moved+=p.copy(x=nx,y=ny,vx=vx*(if(storedEnergy>.02f).994f else .965f),vy=vy*(if(storedEnergy>.02f).994f else .965f),energy=(p.energy+drive*.012f*dt).coerceAtMost(1.5f),age=p.age+dt)
   }
   var entered=replaced
-  if(sourcesOn)repeat(random.nextInt(0,5)){if(moved.size<capacity&&random.nextFloat()<.65f){val edge=random.nextInt(4);val x=if(edge==0)-1f else if(edge==1)1f else random.nextFloat()*1.8f-.9f;val y=if(edge==2)-1f else if(edge==3)1f else random.nextFloat()*1.8f-.9f;moved+=particle(x,y,.55f);entered++}}
+  // Do not inject unrelated random particles at every step. New matter enters only as a replacement for an exiting particle; local refresh happens beside the particle being renewed.
   particles.clear();particles.addAll(moved)
   // Carry connection lineage across a local particle replacement; this preserves relationships, not the W geometry.
   val retainedLinkKeys=links.map{link->key(replacementIds[link.a]?:link.a,replacementIds[link.b]?:link.b)}.toSet()
