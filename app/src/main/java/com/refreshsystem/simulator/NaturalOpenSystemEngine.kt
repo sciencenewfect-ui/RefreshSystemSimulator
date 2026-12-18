@@ -26,14 +26,14 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=150) {
    val a=particles[i];val b=particles[j];val dx=b.x-a.x;val dy=b.y-a.y;val d2=dx*dx+dy*dy
    if(d2>0.0001f&&d2<0.16f){
     val distance=kotlin.math.sqrt(d2);val unitX=dx/distance;val unitY=dy/distance
-    val magnitude=if(distance<.055f) -.10f*(.055f-distance)/.055f else .035f*(.40f-distance)/.40f
+    val magnitude=if(distance<.055f) -.10f*(.055f-distance)/.055f else .006f*(.40f-distance)/.40f
     val ax=interactionForce.getValue(a.id);val bx=interactionForce.getValue(b.id)
     interactionForce[a.id]=(ax.first+unitX*magnitude) to (ax.second+unitY*magnitude)
     interactionForce[b.id]=(bx.first-unitX*magnitude) to (bx.second-unitY*magnitude)
    }
   }
   particles.forEach{p->
-   val drive=(storedEnergy/90f).coerceIn(0f,1.2f); val jitter=if(storedEnergy>.05f).13f else .008f
+   val drive=(storedEnergy/90f).coerceIn(0f,1.2f); val jitter=if(storedEnergy>.05f).055f else .008f
    val force=interactionForce.getValue(p.id)
    val vx=(p.vx+force.first*dt+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.65f,.65f)
    val vy=(p.vy+force.second*dt+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.65f,.65f)
