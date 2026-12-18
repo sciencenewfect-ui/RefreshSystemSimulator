@@ -35,10 +35,11 @@ private val NBg=Color(0xFF091321); private val NPanel=Color(0xFF142338); private
  Canvas(Modifier.fillMaxWidth().height(300.dp).background(Color(0xFF0B1B2D),RoundedCornerShape(12.dp))){
   val m=18.dp.toPx();val left=m;val top=m;val w=size.width-2*m;val h=size.height-2*m
   drawRect(NAccent.copy(alpha=.48f),Offset(left,top),Size(w,h),style=Stroke(1.5.dp.toPx()))
-  val fixedCenter=Offset(left+w*.5f,top+h*.5f);drawLine(Color.White.copy(alpha=.65f),Offset(fixedCenter.x-8.dp.toPx(),fixedCenter.y),Offset(fixedCenter.x+8.dp.toPx(),fixedCenter.y),1.dp.toPx());drawLine(Color.White.copy(alpha=.65f),Offset(fixedCenter.x,fixedCenter.y-8.dp.toPx()),Offset(fixedCenter.x,fixedCenter.y+8.dp.toPx()),1.dp.toPx())
   val pts=state.particles.associate{it.id to Offset(left+(it.x+1f)*.5f*w,top+(it.y+1f)*.5f*h)}
   state.links.forEach{l->val a=pts[l.a];val b=pts[l.b];if(a!=null&&b!=null)drawLine(Color(0xFF8AB9C7).copy(alpha=.55f),a,b,1.2.dp.toPx())}
   state.particles.forEach{p->val point=pts[p.id]?:return@forEach;drawCircle(if(p.energy>.7f)Color(0xFFFFC66D) else NAccent,3.2.dp.toPx(),point)}
+  // Draw fixed observation-space center last so particles cannot hide it.
+  val fixedCenter=Offset(left+w*.5f,top+h*.5f);drawCircle(Color.White,7.dp.toPx(),fixedCenter,style=Stroke(2.dp.toPx()));drawLine(Color.White,Offset(fixedCenter.x-12.dp.toPx(),fixedCenter.y),Offset(fixedCenter.x+12.dp.toPx(),fixedCenter.y),2.dp.toPx());drawLine(Color.White,Offset(fixedCenter.x,fixedCenter.y-12.dp.toPx()),Offset(fixedCenter.x,fixedCenter.y+12.dp.toPx()),2.dp.toPx())
  }
 }
 @Composable private fun NMetric(label:String,value:String){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){Text(label,color=NMuted,modifier=Modifier.weight(1f));Text(value,color=Color.White)}}
