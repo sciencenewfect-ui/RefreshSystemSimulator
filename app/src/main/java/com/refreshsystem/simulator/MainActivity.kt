@@ -19,7 +19,7 @@ class MainActivity : ComponentActivity() {
                 primary=Color(0xFF55E6D0),secondary=Color(0xFFFFC66D),
                 onBackground=Color.White,onSurface=Color.White
             )) {
-                Surface(Modifier.fillMaxSize(),color=Color(0xFF091321)) { CellOpenSystemLabScreen() }
+                Surface(Modifier.fillMaxSize(),color=Color(0xFF091321)) { NaturalOpenSystemLabScreen() }
             }
         }
     }
