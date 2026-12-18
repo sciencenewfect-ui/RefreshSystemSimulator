@@ -9,7 +9,7 @@ data class OpenHistoryPoint(val seconds:Float,val allCenterDistance:Float,val la
 data class OpenSnapshot(val particles:List<OpenParticle>,val links:List<OpenLink>,val metrics:OpenMetrics,val sourcesOn:Boolean,val history:List<OpenHistoryPoint>,val largestGroupIds:Set<Long>)
 
 /** Exploratory open-system toy model. The observation window imposes no target pattern. */
-class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=150) {
+class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=300) {
  private val random=Random(seed); private val particles=mutableListOf<OpenParticle>(); private val links=mutableListOf<OpenLink>()
  private var nextId=1L; private var driftX=0f; private var driftY=0f; private var referenceCenterX=0f; private var referenceCenterY=0f; private var sourcesOn=true; private var seconds=0f; private var storedEnergy=45f; private var metrics=OpenMetrics(); private val history=mutableListOf<OpenHistoryPoint>(); private var nextHistoryAt=0f; private var initialPatternCells:Set<Int> = emptySet()
  init { initializePopulation(); initialPatternCells=normalizedPatternCells(particles); referenceCenterX=0f; referenceCenterY=0f }
@@ -54,7 +54,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=150) {
  private fun initializePopulation(){
   // W is a recognizable initial condition only; no force preserves its geometry.
   val vertices=listOf(-.48f to -.20f,-.24f to .20f,0f to -.20f,.24f to .20f,.48f to -.20f)
-  val pointsPerSegment=listOf(38,37,38,37)
+  val pointsPerSegment=listOf(75,75,75,75)
   for(segment in 0 until vertices.lastIndex){val a=vertices[segment];val b=vertices[segment+1];val count=pointsPerSegment[segment];repeat(count){i->val t=i/(count-1).toFloat();val x=a.first+(b.first-a.first)*t+(random.nextFloat()-.5f)*.006f;val y=a.second+(b.second-a.second)*t+(random.nextFloat()-.5f)*.006f;particles+=particle(x,y,random.nextFloat()*.8f)}}
   for(i in particles.indices)for(j in i+1 until particles.size){val a=particles[i];val b=particles[j];val dx=a.x-b.x;val dy=a.y-b.y;if(dx*dx+dy*dy<.13f*.13f)links+=OpenLink(a.id,b.id)}
  }
