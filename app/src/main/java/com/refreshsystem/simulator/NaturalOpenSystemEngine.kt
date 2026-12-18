@@ -19,10 +19,23 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=150) {
   val dt=rawDt.coerceIn(0f,.06f); if(dt<=0f)return snapshot(); seconds+=dt
   val oldLargest=largest(particles.map{it.id},links); val oldCenter=centroid(particles.filter{it.id in oldLargest}); val energyIn=if(sourcesOn)2.4f*dt else 0f; storedEnergy+=energyIn
   val oldLinks=links.associateBy{key(it.a,it.b)}; val moved=mutableListOf<OpenParticle>(); var exited=0; var replaced=0; var refreshed=0; var refreshShiftTotal=0f
+  // Hypothesis under test: generic local interactions only; no preferred center, shape, or orientation.
+  val interactionForce=particles.associate{it.id to (0f to 0f)}.toMutableMap()
+  for(i in particles.indices)for(j in i+1 until particles.size){
+   val a=particles[i];val b=particles[j];val dx=b.x-a.x;val dy=b.y-a.y;val d2=dx*dx+dy*dy
+   if(d2>0.0001f&&d2<0.16f){
+    val distance=kotlin.math.sqrt(d2);val unitX=dx/distance;val unitY=dy/distance
+    val magnitude=if(distance<.055f) -.10f*(.055f-distance)/.055f else .035f*(.40f-distance)/.40f
+    val ax=interactionForce.getValue(a.id);val bx=interactionForce.getValue(b.id)
+    interactionForce[a.id]=(ax.first+unitX*magnitude) to (ax.second+unitY*magnitude)
+    interactionForce[b.id]=(bx.first-unitX*magnitude) to (bx.second-unitY*magnitude)
+   }
+  }
   particles.forEach{p->
    val drive=(storedEnergy/90f).coerceIn(0f,1.2f); val jitter=if(storedEnergy>.05f).13f else .008f
-   val vx=(p.vx+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.65f,.65f)
-   val vy=(p.vy+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.65f,.65f)
+   val force=interactionForce.getValue(p.id)
+   val vx=(p.vx+force.first*dt+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.65f,.65f)
+   val vy=(p.vy+force.second*dt+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.65f,.65f)
    val nx=p.x+vx*dt; val ny=p.y+vy*dt
    val localRefresh = sourcesOn && random.nextFloat() < .04f*dt
    if(localRefresh && moved.size<capacity){ val refreshAngle=random.nextFloat()*6.2831855f; val refreshDistance=random.nextFloat()*.18f
@@ -35,8 +48,8 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=150) {
   particles.clear();particles.addAll(moved)
   val next=mutableListOf<OpenLink>();var formed=0
   for(i in particles.indices)for(j in i+1 until particles.size){val a=particles[i];val b=particles[j];val k=key(a.id,b.id);val dx=a.x-b.x;val dy=a.y-b.y;val d2=dx*dx+dy*dy
-   if(k in oldLinks){if(d2<.115f*.115f&&random.nextFloat()>.10f*dt)next+=OpenLink(a.id,b.id)}
-   else if(d2<.085f*.085f&&storedEnergy>.1f&&random.nextFloat()<.9f*dt){next+=OpenLink(a.id,b.id);formed++}
+   if(k in oldLinks){if(d2<.16f*.16f&&random.nextFloat()>.10f*dt)next+=OpenLink(a.id,b.id)}
+   else if(d2<.13f*.13f&&storedEnergy>.1f&&random.nextFloat()<.9f*dt){next+=OpenLink(a.id,b.id);formed++}
   }
   links.clear();links.addAll(next);val loss=minOf(storedEnergy,energyIn*.45f+particles.size*dt*.0012f+formed*.001f);storedEnergy=(storedEnergy-loss).coerceAtLeast(0f)
   val newLargest=largest(particles.map{it.id},links);val newPattern=particles.filter{it.id in newLargest};val newCenter=centroid(newPattern);val centerShift=if(oldCenter==null||newCenter==null)0f else kotlin.math.sqrt((newCenter.first-oldCenter.first)*(newCenter.first-oldCenter.first)+(newCenter.second-oldCenter.second)*(newCenter.second-oldCenter.second));val patternWidth=if(newPattern.isEmpty())0f else newPattern.maxOf{it.x}-newPattern.minOf{it.x};val patternHeight=if(newPattern.isEmpty())0f else newPattern.maxOf{it.y}-newPattern.minOf{it.y};val union=oldLargest union newLargest;val changed=(oldLargest-newLargest).size+(newLargest-oldLargest).size;val groups=components(particles.map{it.id},links)
