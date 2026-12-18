@@ -20,12 +20,26 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=300) {
   val dt=rawDt.coerceIn(0f,.06f); if(dt<=0f)return snapshot(); seconds+=dt
   val oldParticles=particles.toList(); val oldOccupiedCells=occupiedCells(oldParticles); val oldOccupiedRegionCenter=occupiedCellCenter(oldOccupiedCells); val oldSystemCenter=centroid(particles); val oldLargest=largest(particles.map{it.id},links); val oldPatternCells=normalizedPatternCells(oldParticles); val oldCenter=centroid(particles.filter{it.id in oldLargest}); val energyIn=if(sourcesOn)2.4f*dt else 0f; storedEnergy+=energyIn
   val oldLinks=links.associateBy{key(it.a,it.b)}; val replacementIds=mutableMapOf<Long,Long>(); val moved=mutableListOf<OpenParticle>(); var exited=0; var replaced=0; var refreshed=0; var refreshShiftTotal=0f; var refreshShiftXTotal=0f; var refreshShiftYTotal=0f
-  // No pairwise attraction or repulsion is assumed in this experiment. Particles move under their own initial velocity and small stochastic fluctuations; links are observational only.
-
+  // Weak, short-range interactions allow local structure to respond without imposing or preserving a W shape.
+  // The initial W is only a starting arrangement; no global shape force or preferred direction is used.
+  val localForces=particles.associate{p->
+   var fx=0f;var fy=0f;var neighbors=0
+   for(q in particles){if(q.id==p.id)continue
+    val dx=q.x-p.x;val dy=q.y-p.y;val d2=dx*dx+dy*dy
+    if(d2>1e-8f&&d2<.045f*.045f){
+     val d=kotlin.math.sqrt(d2);val direction=if(d<.009f)-1f else 1f
+     val strength=if(d<.009f)(.009f-d)*.55f else (d-.009f)*.035f
+     fx+=(dx/d)*strength*direction;fy+=(dy/d)*strength*direction;neighbors++
+    }
+   }
+   val scale=if(neighbors==0)0f else 1f/kotlin.math.sqrt(neighbors.toFloat())
+   p.id to (fx*scale to fy*scale)
+  }
   particles.forEach{p->
-   val drive=(storedEnergy/90f).coerceIn(0f,1.2f); val jitter=if(storedEnergy>.05f).055f else .008f
-   val vx=(p.vx+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.65f,.65f)
-   val vy=(p.vy+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.65f,.65f)
+   val drive=(storedEnergy/90f).coerceIn(0f,1.2f); val jitter=if(storedEnergy>.05f).018f else .004f
+   val force=localForces[p.id]?: (0f to 0f)
+   val vx=(p.vx+force.first*dt+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.18f,.18f)
+   val vy=(p.vy+force.second*dt+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.18f,.18f)
    val nx=p.x+(vx+driftX)*dt; val ny=p.y+(vy+driftY)*dt
    val localRefresh = sourcesOn && random.nextFloat() < .04f*dt
    if(localRefresh && moved.size<capacity){ val refreshAngle=random.nextFloat()*6.2831855f; val refreshDistance=.025f+random.nextFloat()*.015f
@@ -62,7 +76,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=300) {
  private fun occupiedCells(group:List<OpenParticle>):Set<Int>{val cells=mutableSetOf<Int>();group.forEach{p->val gx=(((p.x+1f)*10f).toInt()).coerceIn(0,19);val gy=(((p.y+1f)*10f).toInt()).coerceIn(0,19);cells+=gy*20+gx};return cells}
  private fun occupiedCellCenter(cells:Set<Int>):Pair<Float,Float>?=if(cells.isEmpty())null else ((cells.sumOf{((it%20)+.5).toDouble()}/cells.size/10.0)-1.0).toFloat() to ((cells.sumOf{((it/20)+.5).toDouble()}/cells.size/10.0)-1.0).toFloat()
  private fun centroid(group:List<OpenParticle>):Pair<Float,Float>?=if(group.isEmpty())null else (group.sumOf{it.x.toDouble()}/group.size).toFloat() to (group.sumOf{it.y.toDouble()}/group.size).toFloat()
- private fun particle(x:Float,y:Float,e:Float)=OpenParticle(nextId++,x,y,(random.nextFloat()-.5f)*.35f,(random.nextFloat()-.5f)*.35f,e,0f)
+ private fun particle(x:Float,y:Float,e:Float)=OpenParticle(nextId++,x,y,(random.nextFloat()-.5f)*.04f,(random.nextFloat()-.5f)*.04f,e,0f)
  private fun key(a:Long,b:Long):Long{val lo=minOf(a,b);val hi=maxOf(a,b);return(lo shl 32)or(hi and 0xffffffffL)}
  private fun components(ids:List<Long>,edges:List<OpenLink>):List<Set<Long>>{val adj=ids.associateWith{mutableSetOf<Long>()}.toMutableMap();edges.forEach{if(it.a in adj&&it.b in adj){adj.getValue(it.a).add(it.b);adj.getValue(it.b).add(it.a)}};val seen=mutableSetOf<Long>();val result=mutableListOf<Set<Long>>();ids.forEach{start->if(seen.add(start)){val stack=ArrayDeque<Long>();val group=mutableSetOf<Long>();stack.add(start);while(stack.isNotEmpty()){val id=stack.removeLast();group.add(id);adj[id].orEmpty().forEach{if(seen.add(it))stack.add(it)}};result+=group}};return result}
  private fun largest(ids:List<Long>,edges:List<OpenLink>)=components(ids,edges).maxByOrNull{it.size}?:emptySet()
