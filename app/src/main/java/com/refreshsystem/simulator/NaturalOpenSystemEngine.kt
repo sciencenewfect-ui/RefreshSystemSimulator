@@ -11,16 +11,16 @@ data class OpenSnapshot(val particles:List<OpenParticle>,val links:List<OpenLink
 /** Exploratory open-system toy model. The observation window imposes no target pattern. */
 class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=150) {
  private val random=Random(seed); private val particles=mutableListOf<OpenParticle>(); private val links=mutableListOf<OpenLink>()
- private var nextId=1L; private var driftX=.075f; private var driftY=.028f; private var referenceCenterX=0f; private var referenceCenterY=0f; private var sourcesOn=true; private var seconds=0f; private var storedEnergy=45f; private var metrics=OpenMetrics(); private val history=mutableListOf<OpenHistoryPoint>(); private var nextHistoryAt=0f
+ private var nextId=1L; private var driftX=0f; private var driftY=0f; private var referenceCenterX=0f; private var referenceCenterY=0f; private var sourcesOn=true; private var seconds=0f; private var storedEnergy=45f; private var metrics=OpenMetrics(); private val history=mutableListOf<OpenHistoryPoint>(); private var nextHistoryAt=0f
  init { initializePopulation(); referenceCenterX=0f; referenceCenterY=0f }
  fun setSources(on:Boolean){sourcesOn=on}
- fun reset(){particles.clear();links.clear();history.clear();nextHistoryAt=0f;nextId=1L;driftX=.075f;driftY=.028f;seconds=0f;storedEnergy=45f;sourcesOn=true;initializePopulation();referenceCenterX=0f;referenceCenterY=0f;metrics=OpenMetrics()}
+ fun reset(){particles.clear();links.clear();history.clear();nextHistoryAt=0f;nextId=1L;driftX=0f;driftY=0f;seconds=0f;storedEnergy=45f;sourcesOn=true;initializePopulation();referenceCenterX=0f;referenceCenterY=0f;metrics=OpenMetrics()}
  fun snapshot()=OpenSnapshot(particles.toList(),links.toList(),metrics,sourcesOn,history.toList(),largest(particles.map{it.id},links))
  fun step(rawDt:Float):OpenSnapshot {
   val dt=rawDt.coerceIn(0f,.06f); if(dt<=0f)return snapshot(); seconds+=dt
-  val oldParticles=particles.toList(); val oldSystemCenter=centroid(particles); val currentCenter=oldSystemCenter; if(currentCenter!=null){if((currentCenter.first>.35f&&driftX>0f)||(currentCenter.first<-.35f&&driftX<0f))driftX=-driftX;if((currentCenter.second>.35f&&driftY>0f)||(currentCenter.second<-.35f&&driftY<0f))driftY=-driftY} val oldLargest=largest(particles.map{it.id},links); val oldCenter=centroid(particles.filter{it.id in oldLargest}); val energyIn=if(sourcesOn)2.4f*dt else 0f; storedEnergy+=energyIn
+  val oldParticles=particles.toList(); val oldSystemCenter=centroid(particles); val oldLargest=largest(particles.map{it.id},links); val oldCenter=centroid(particles.filter{it.id in oldLargest}); val energyIn=if(sourcesOn)2.4f*dt else 0f; storedEnergy+=energyIn
   val oldLinks=links.associateBy{key(it.a,it.b)}; val moved=mutableListOf<OpenParticle>(); var exited=0; var replaced=0; var refreshed=0; var refreshShiftTotal=0f
-  // Hypothesis under test: generic local interactions only; no preferred center, shape, or orientation.
+  // Hypothesis under test: no imposed global drift, center-attractor, shape lock, or preferred direction. Any net motion must emerge from particle motion and exchange.
   val interactionForce=particles.associate{it.id to (0f to 0f)}.toMutableMap()
   for(i in particles.indices)for(j in i+1 until particles.size){
    val a=particles[i];val b=particles[j];val dx=b.x-a.x;val dy=b.y-a.y;val d2=dx*dx+dy*dy
