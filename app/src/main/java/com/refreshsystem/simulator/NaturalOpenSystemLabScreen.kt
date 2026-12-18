@@ -25,7 +25,7 @@ private val NBg=Color(0xFF091321); private val NPanel=Color(0xFF142338); private
   Text("REFRESH THEORY • OPEN SYSTEM",color=NAccent,style=MaterialTheme.typography.labelLarge)
   Text("खुला तंत्र — मुख्य प्रयोग",color=Color.White,style=MaterialTheme.typography.headlineSmall)
   Text("यहाँ कणों का आना-जाना, आपसी जुड़ाव, गति और नवीनीकरण देखा जाता है।",color=NMuted)
-  Card(colors=CardDefaults.cardColors(containerColor=NPanel)){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Text("1. तंत्र को देखें",color=NAccent,style=MaterialTheme.typography.titleMedium);Text("पीला = सबसे बड़ा जुड़ा समूह  |  हरा-नीला = बाकी कण  |  सफेद निशान = जगह का स्थिर माप-बिंदु",color=Color.White,style=MaterialTheme.typography.bodySmall);Text("रेखाएँ दिखाती हैं कि कौन-से कण आपस में जुड़े हैं।",color=NMuted,style=MaterialTheme.typography.bodySmall);NaturalCanvas(state);Text("समय: %.1f सेकंड  |  कुल कण: %d  |  जमा ऊर्जा: %.2f".format(state.metrics.seconds,state.metrics.inside,state.metrics.storedEnergy),color=NMuted);if(state.metrics.inside==0){Text(if(state.sourcesOn)"WARNING: Population is empty although matter supply is ON. Reset the experiment and inspect the simulation." else "SUPPLY IS OFF: With no incoming matter, particles can leave or expire; an empty window is an expected depletion outcome in this model.",color=Color(0xFFFF9F43))};Text("सभी कणों के औसत केंद्र की माप-बिंदु से दूरी: %.4f".format(state.metrics.systemDisplacementFromPlaceCenter),color=Color.White);Text("पीले समूह में जुड़े कण: %d  |  समूह का फैलाव: %.3f".format(state.metrics.largestPattern,state.metrics.patternRadiusOfGyration),color=Color(0xFFFFC66D));Text("पीले समूह की चौड़ाई × ऊँचाई: %.3f × %.3f  |  सदस्यों में बदलाव: %.1f%%".format(state.metrics.patternWidth,state.metrics.patternHeight,state.metrics.patternChange),color=NMuted);Text("समूह के कणों के बीच दूरी में बदलाव: %.2f%%".format(state.metrics.patternShapeChangePercent),color=Color(0xFFFF9F43));Text("2. पीले समूह को बड़ा करके देखें",color=NAccent,style=MaterialTheme.typography.titleMedium);Text("सफेद धुंधली रेखा = शुरुआती W  |  पीले बिंदु = अभी का समूह। पीला समूह अपनी जगह बदल सकता है और उसका आकार भी बदल सकता है।",color=NMuted,style=MaterialTheme.typography.bodySmall);ZoomedPattern(state)}}
+  Card(colors=CardDefaults.cardColors(containerColor=NPanel)){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Text("1. तंत्र को देखें",color=NAccent,style=MaterialTheme.typography.titleMedium);Text("पीला = सबसे बड़ा जुड़ा समूह  |  हरा-नीला = बाकी कण  |  सफेद निशान = जगह का स्थिर माप-बिंदु",color=Color.White,style=MaterialTheme.typography.bodySmall);Text("रेखाएँ दिखाती हैं कि कौन-से कण आपस में जुड़े हैं।",color=NMuted,style=MaterialTheme.typography.bodySmall);NaturalCanvas(state);Text("समय: %.1f सेकंड  |  कुल कण: %d  |  जमा ऊर्जा: %.2f".format(state.metrics.seconds,state.metrics.inside,state.metrics.storedEnergy),color=NMuted);if(state.metrics.inside==0){Text(if(state.sourcesOn)"WARNING: Population is empty although matter supply is ON. Reset the experiment and inspect the simulation." else "SUPPLY IS OFF: With no incoming matter, particles can leave or expire; an empty window is an expected depletion outcome in this model.",color=Color(0xFFFF9F43))};Text("सभी कणों के औसत केंद्र की माप-बिंदु से दूरी: %.4f".format(state.metrics.systemDisplacementFromPlaceCenter),color=Color.White);Text("पीले समूह में जुड़े कण: %d  |  समूह का फैलाव: %.3f".format(state.metrics.largestPattern,state.metrics.patternRadiusOfGyration),color=Color(0xFFFFC66D));Text("पीले समूह की चौड़ाई × ऊँचाई: %.3f × %.3f  |  सदस्यों में बदलाव: %.1f%%".format(state.metrics.patternWidth,state.metrics.patternHeight,state.metrics.patternChange),color=NMuted);Text("समूह के कणों के बीच दूरी में बदलाव: %.2f%%".format(state.metrics.patternShapeChangePercent),color=Color(0xFFFF9F43));Text("2. पीले समूह को बड़ा करके देखें",color=NAccent,style=MaterialTheme.typography.titleMedium);Text("सफेद रेखा = शुरुआती W का स्थान। पीले बिंदु = सबसे बड़ा जुड़ा समूह। हरे-नीले बिंदु = बाकी वर्तमान कण। इस दृश्य में सभी कण दिखते हैं, इसलिए W के अलग हुए हिस्से भी देखे जा सकते हैं।",color=NMuted,style=MaterialTheme.typography.bodySmall);ZoomedPattern(state)}}
   Card(colors=CardDefaults.cardColors(containerColor=NPanel)){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Text("3. प्रयोग को चलाएँ या रोकें",color=NAccent);Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){Button(onClick={running=!running},modifier=Modifier.weight(1f)){Text(if(running)"रोकें" else "फिर चलाएँ")};OutlinedButton(onClick={engine.setSources(!state.sourcesOn);state=engine.snapshot()},modifier=Modifier.weight(1f)){Text(if(state.sourcesOn)"आपूर्ति बंद करें" else "आपूर्ति चालू करें")};OutlinedButton(onClick={running=false;engine.reset();state=engine.snapshot()},modifier=Modifier.weight(1f)){Text("फिर से शुरू")}};Text(if(state.sourcesOn)"पदार्थ और ऊर्जा की आपूर्ति चालू है।" else "आपूर्ति बंद है — पहले से मौजूद गति और ऊर्जा के कारण तंत्र चलता रहेगा।",color=NMuted)}}
   Card(colors=CardDefaults.cardColors(containerColor=NPanel)){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Text("4. प्रयोग की गति",color=NAccent);Text("सामान्य गति से ${stepsPerFrame} गुना  •  लगभग ${stepsPerFrame.toLong()*25L} गणना-चरण प्रति सेकंड",color=Color.White);Row(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically){OutlinedButton(onClick={stepsPerFrame=(stepsPerFrame/2).coerceAtLeast(1)},enabled=stepsPerFrame>1,modifier=Modifier.weight(1f)){Text("आधी गति")};OutlinedButton(onClick={stepsPerFrame=(stepsPerFrame+1).coerceAtMost(Int.MAX_VALUE/2)},modifier=Modifier.weight(1f)){Text("धीरे बढ़ाएँ")};Button(onClick={stepsPerFrame=(stepsPerFrame*2).coerceAtMost(Int.MAX_VALUE/2)},modifier=Modifier.weight(1f)){Text("दोगुनी गति")}};Text("गति की कोई तय ऊपरी सीमा नहीं है। अधिक गति पर केवल अनुकरण का समय तेज़ चलता है; वास्तविक दुनिया की गति नहीं।",color=NMuted,style=MaterialTheme.typography.bodySmall)}}
   Card(colors=CardDefaults.cardColors(containerColor=NPanel)){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Text("5. समय के साथ बदलाव",color=NAccent);Text("यह आलेख समय के साथ केंद्र की दूरी, पीले समूह की चौड़ाई-ऊँचाई और आकार की समानता में बदलाव दिखाता है। अलग-अलग रेखाओं के माप अलग हैं।",color=NMuted,style=MaterialTheme.typography.bodySmall);HistoryChart(state.history);Text("दर्ज माप: ${state.history.size}  |  ताज़ा समय: %.1f सेकंड  |  लगातार दो मापों की समानता: %.1f%%".format(state.history.lastOrNull()?.seconds?:0f,state.history.lastOrNull()?.patternSimilarityPercent?:0f),color=NMuted)}}
@@ -47,26 +47,31 @@ private val NBg=Color(0xFF091321); private val NPanel=Color(0xFF142338); private
  }
 }
 @Composable private fun ZoomedPattern(state:OpenSnapshot){
- Canvas(Modifier.fillMaxWidth().height(220.dp).background(Color(0xFF0B1B2D),RoundedCornerShape(10.dp))){
-  // Fixed observation coordinates: the faint W is the starting reference, not a force or target.
+ Canvas(Modifier.fillMaxWidth().height(260.dp).background(Color(0xFF0B1B2D),RoundedCornerShape(10.dp))){
+  // The pale W is the fixed starting-place reference. It is not a force or target.
   val pad=18.dp.toPx();val w=size.width-2*pad;val h=size.height-2*pad
   fun point(x:Float,y:Float)=Offset(pad+(x+1f)*.5f*w,pad+(1f-y)*.5f*h)
   val reference=listOf(-.48f to -.20f,-.24f to .20f,0f to -.20f,.24f to .20f,.48f to -.20f)
   for(i in 0 until reference.lastIndex){
-   drawLine(Color.White.copy(alpha=.28f),point(reference[i].first,reference[i].second),point(reference[i+1].first,reference[i+1].second),2.dp.toPx())
+   drawLine(Color.White.copy(alpha=.30f),point(reference[i].first,reference[i].second),point(reference[i+1].first,reference[i+1].second),2.dp.toPx())
   }
-  reference.forEach{drawCircle(Color.White.copy(alpha=.30f),3.dp.toPx(),point(it.first,it.second))}
-  val group=state.particles.filter{it.id in state.largestGroupIds}
-  val pts=group.associate{it.id to point(it.x,it.y)}
-  state.links.filter{it.a in pts&&it.b in pts}.forEach{link->
-   val a=pts[link.a]!!;val b=pts[link.b]!!
-   drawLine(Color(0xFFFFC66D).copy(alpha=.12f),a,b,.65.dp.toPx())
+  reference.forEach{drawCircle(Color.White.copy(alpha=.32f),3.dp.toPx(),point(it.first,it.second))}
+  // Show every current particle, not only the largest connected group, so separated W arms/fragments remain visible.
+  val pts=state.particles.associate{it.id to point(it.x,it.y)}
+  state.links.forEach{link->
+   val a=pts[link.a];val b=pts[link.b]
+   if(a!=null&&b!=null){
+    val selected=link.a in state.largestGroupIds&&link.b in state.largestGroupIds
+    drawLine(if(selected)Color(0xFFFFC66D).copy(alpha=.24f) else NAccent.copy(alpha=.16f),a,b,if(selected).9.dp.toPx() else .6.dp.toPx())
+   }
   }
-  group.forEach{p->drawCircle(Color(0xFFFFC66D),3.2.dp.toPx(),pts[p.id]!!)}
-  // The center marker is the fixed place reference; it does not attract the system.
+  state.particles.forEach{p->
+   val selected=p.id in state.largestGroupIds
+   drawCircle(if(selected)Color(0xFFFFC66D) else NAccent.copy(alpha=.78f),if(selected)3.4.dp.toPx() else 2.5.dp.toPx(),pts[p.id]!!)
+  }
+  // Fixed observation-place marker; it never attracts or recentres the system.
   val center=point(0f,0f)
-  drawCircle(Color.White.copy(alpha=.65f),4.dp.toPx(),center,style=Stroke(1.dp.toPx()))
-  if(group.isEmpty())drawCircle(NMuted,5.dp.toPx(),center)
+  drawCircle(Color.White.copy(alpha=.75f),4.dp.toPx(),center,style=Stroke(1.dp.toPx()))
  }
 }
 @Composable private fun HistoryChart(history:List<OpenHistoryPoint>){
