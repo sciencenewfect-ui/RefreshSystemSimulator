@@ -4,7 +4,7 @@ import kotlin.random.Random
 
 data class OpenParticle(val id:Long,val x:Float,val y:Float,val vx:Float,val vy:Float,val energy:Float,val age:Float)
 data class OpenLink(val a:Long,val b:Long)
-data class OpenMetrics(val inside:Int=0,val links:Int=0,val clusters:Int=0,val largestPattern:Int=0,val patternChange:Float=0f,val entered:Int=0,val exited:Int=0,val localReplacements:Int=0,val refreshedPercent:Float=0f,val energyAdded:Float=0f,val energyLost:Float=0f,val storedEnergy:Float=0f,val seconds:Float=0f)
+data class OpenMetrics(val inside:Int=0,val links:Int=0,val clusters:Int=0,val largestPattern:Int=0,val patternChange:Float=0f,val entered:Int=0,val exited:Int=0,val localReplacements:Int=0,val refreshedPercent:Float=0f,val averageRefreshShift:Float=0f,val energyAdded:Float=0f,val energyLost:Float=0f,val storedEnergy:Float=0f,val seconds:Float=0f)
 data class OpenSnapshot(val particles:List<OpenParticle>,val links:List<OpenLink>,val metrics:OpenMetrics,val sourcesOn:Boolean)
 
 /** Exploratory open-system toy model. The observation window imposes no target pattern. */
@@ -18,14 +18,14 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=150) {
  fun step(rawDt:Float):OpenSnapshot {
   val dt=rawDt.coerceIn(0f,.06f); if(dt<=0f)return snapshot(); seconds+=dt
   val oldLargest=largest(particles.map{it.id},links); val energyIn=if(sourcesOn)2.4f*dt else 0f; storedEnergy+=energyIn
-  val oldLinks=links.associateBy{key(it.a,it.b)}; val moved=mutableListOf<OpenParticle>(); var exited=0; var replaced=0; var refreshed=0
+  val oldLinks=links.associateBy{key(it.a,it.b)}; val moved=mutableListOf<OpenParticle>(); var exited=0; var replaced=0; var refreshed=0; var refreshShiftTotal=0f
   particles.forEach{p->
    val drive=(storedEnergy/90f).coerceIn(0f,1.2f); val jitter=if(storedEnergy>.05f).13f else .008f
    val vx=(p.vx+(random.nextFloat()-.5f)*jitter*dt+(-p.x)*.018f*dt*drive).coerceIn(-.65f,.65f)
    val vy=(p.vy+(random.nextFloat()-.5f)*jitter*dt+(-p.y)*.018f*dt*drive).coerceIn(-.65f,.65f)
    val nx=p.x+vx*dt; val ny=p.y+vy*dt
-   val localRefresh = sourcesOn && random.nextFloat() < .015f*dt
-   if(localRefresh && moved.size<capacity){ moved+=particle(p.x,p.y,(p.energy*.35f).coerceAtLeast(.15f)); replaced++; refreshed++ }
+   val localRefresh = sourcesOn && random.nextFloat() < .04f*dt
+   if(localRefresh && moved.size<capacity){ val nxr=(p.x+(random.nextFloat()-.5f)*.24f).coerceIn(-.98f,.98f); val nyr=(p.y+(random.nextFloat()-.5f)*.24f).coerceIn(-.98f,.98f); val dxr=nxr-p.x; val dyr=nyr-p.y; refreshShiftTotal+=kotlin.math.sqrt(dxr*dxr+dyr*dyr); moved+=particle(nxr,nyr,(p.energy*.35f).coerceAtLeast(.15f)); replaced++; refreshed++ }
    else if(kotlin.math.abs(nx)>1.02f||kotlin.math.abs(ny)>1.02f||p.age>42f){exited++;if(sourcesOn&&moved.size<capacity){moved+=particle(if(random.nextBoolean())-1f else 1f,random.nextFloat()*1.8f-.9f,.4f);replaced++}}
    else moved+=p.copy(x=nx,y=ny,vx=vx*(if(storedEnergy>.02f).994f else .965f),vy=vy*(if(storedEnergy>.02f).994f else .965f),energy=(p.energy+drive*.012f*dt).coerceAtMost(1.5f),age=p.age+dt)
   }
@@ -39,7 +39,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=150) {
   }
   links.clear();links.addAll(next);val loss=minOf(storedEnergy,energyIn*.45f+particles.size*dt*.0012f+formed*.001f);storedEnergy=(storedEnergy-loss).coerceAtLeast(0f)
   val newLargest=largest(particles.map{it.id},links);val union=oldLargest union newLargest;val changed=(oldLargest-newLargest).size+(newLargest-oldLargest).size;val groups=components(particles.map{it.id},links)
-  metrics=OpenMetrics(particles.size,links.size,groups.size,groups.maxOfOrNull{it.size}?:0,if(union.isEmpty())0f else changed*100f/union.size,entered,exited,replaced,if(particles.isEmpty())0f else refreshed*100f/particles.size,energyIn,loss,storedEnergy,seconds)
+  metrics=OpenMetrics(particles.size,links.size,groups.size,groups.maxOfOrNull{it.size}?:0,if(union.isEmpty())0f else changed*100f/union.size,entered,exited,replaced,if(particles.isEmpty())0f else refreshed*100f/particles.size,if(refreshed==0)0f else refreshShiftTotal/refreshed,energyIn,loss,storedEnergy,seconds)
   return snapshot()
  }
  private fun particle(x:Float,y:Float,e:Float)=OpenParticle(nextId++,x,y,(random.nextFloat()-.5f)*.35f,(random.nextFloat()-.5f)*.35f,e,0f)
