@@ -11,27 +11,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 
 class MainActivity : ComponentActivity() {
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
         setContent {
-            MaterialTheme(
-                colorScheme = darkColorScheme(
-                    background = Color(0xFF0B1020),
-                    surface = Color(0xFF151F33),
-                    primary = Color(0xFF52E5F2),
-                    secondary = Color(0xFF62E6A5),
-                    onBackground = Color.White,
-                    onSurface = Color.White
-                )
-            ) {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = Color(0xFF0B1020)
-                ) {
-                    BrainOpenSystemLabScreen()
-                }
+            MaterialTheme(colorScheme=darkColorScheme(
+                background=Color(0xFF091321),surface=Color(0xFF142338),
+                primary=Color(0xFF55E6D0),secondary=Color(0xFFFFC66D),
+                onBackground=Color.White,onSurface=Color.White
+            )) {
+                Surface(Modifier.fillMaxSize(),color=Color(0xFF091321)) { CellOpenSystemLabScreen() }
             }
         }
     }
