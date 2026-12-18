@@ -20,23 +20,12 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=150) {
   val dt=rawDt.coerceIn(0f,.06f); if(dt<=0f)return snapshot(); seconds+=dt
   val oldParticles=particles.toList(); val oldOccupiedCells=occupiedCells(oldParticles); val oldOccupiedRegionCenter=occupiedCellCenter(oldOccupiedCells); val oldSystemCenter=centroid(particles); val oldLargest=largest(particles.map{it.id},links); val oldPatternCells=normalizedPatternCells(oldParticles); val oldCenter=centroid(particles.filter{it.id in oldLargest}); val energyIn=if(sourcesOn)2.4f*dt else 0f; storedEnergy+=energyIn
   val oldLinks=links.associateBy{key(it.a,it.b)}; val replacementIds=mutableMapOf<Long,Long>(); val moved=mutableListOf<OpenParticle>(); var exited=0; var replaced=0; var refreshed=0; var refreshShiftTotal=0f; var refreshShiftXTotal=0f; var refreshShiftYTotal=0f
-  // Hypothesis under test: no imposed global drift, center-attractor, shape lock, or preferred direction. Any net motion must emerge from particle motion and exchange.
-  val interactionForce=particles.associate{it.id to (0f to 0f)}.toMutableMap()
-  for(i in particles.indices)for(j in i+1 until particles.size){
-   val a=particles[i];val b=particles[j];val dx=b.x-a.x;val dy=b.y-a.y;val d2=dx*dx+dy*dy
-   if(d2>0.0001f&&d2<0.16f){
-    val distance=kotlin.math.sqrt(d2);val unitX=dx/distance;val unitY=dy/distance
-    val magnitude=if(distance<.055f) -.10f*(.055f-distance)/.055f else .006f*(.40f-distance)/.40f
-    val ax=interactionForce.getValue(a.id);val bx=interactionForce.getValue(b.id)
-    interactionForce[a.id]=(ax.first+unitX*magnitude) to (ax.second+unitY*magnitude)
-    interactionForce[b.id]=(bx.first-unitX*magnitude) to (bx.second-unitY*magnitude)
-   }
-  }
+  // No pairwise attraction or repulsion is assumed in this experiment. Particles move under their own initial velocity and small stochastic fluctuations; links are observational only.
+
   particles.forEach{p->
    val drive=(storedEnergy/90f).coerceIn(0f,1.2f); val jitter=if(storedEnergy>.05f).055f else .008f
-   val force=interactionForce.getValue(p.id)
-   val vx=(p.vx+force.first*dt+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.65f,.65f)
-   val vy=(p.vy+force.second*dt+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.65f,.65f)
+   val vx=(p.vx+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.65f,.65f)
+   val vy=(p.vy+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.65f,.65f)
    val nx=p.x+(vx+driftX)*dt; val ny=p.y+(vy+driftY)*dt
    val localRefresh = sourcesOn && random.nextFloat() < .04f*dt
    if(localRefresh && moved.size<capacity){ val refreshAngle=random.nextFloat()*6.2831855f; val refreshDistance=.025f+random.nextFloat()*.015f
