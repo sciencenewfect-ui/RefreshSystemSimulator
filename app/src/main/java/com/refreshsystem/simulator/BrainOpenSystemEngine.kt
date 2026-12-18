@@ -37,7 +37,9 @@ data class BrainPatternMeasurement(
     val exitedSystem: Int = 0,
     val transferredIntoPattern: Int = 0,
     val transferredOutOfPattern: Int = 0,
-    val vibrationDistance: Float = 0f
+    val vibrationDistance: Float = 0f,
+    val refreshCycle: Long = 0L,
+    val systemUpdatedTogether: Boolean = false
 )
 
 data class BrainOpenSystemSnapshot(
@@ -45,6 +47,7 @@ data class BrainOpenSystemSnapshot(
     val formationProgress: Float,
     val settleSecondsRemaining: Float,
     val elapsedRefreshSeconds: Float,
+    val refreshCycle: Long,
     val units: List<BrainUnit>,
     val connections: List<BrainConnection>,
     val measurement: BrainPatternMeasurement,
@@ -59,7 +62,7 @@ class BrainOpenSystemEngine(
 ) {
     companion object {
         // Provisional numerical settings for an abstract experiment only.
-        private const val NEIGHBOUR_DISTANCE_SQUARED = 0.0121f
+        private const val NEIGHBOUR_DISTANCE_SQUARED = 0.0324f
         private const val EXIT_PROBABILITY_PER_SECOND = 0.12f
         private const val RELOCATION_PROBABILITY_PER_SECOND = 0.35f
     }
@@ -69,6 +72,7 @@ class BrainOpenSystemEngine(
     private var elapsedFormation = 0f
     private var elapsedSettle = 0f
     private var elapsedRefresh = 0f
+    private var refreshCycle = 0L
     private var speedMultiplier = 1f
     private var phase = BrainSystemPhase.FORMING
     private val units = mutableListOf<BrainUnit>()
@@ -97,6 +101,7 @@ class BrainOpenSystemEngine(
         elapsedFormation = 0f
         elapsedSettle = 0f
         elapsedRefresh = 0f
+        refreshCycle = 0L
         speedMultiplier = 1f
         phase = BrainSystemPhase.FORMING
         units.clear()
@@ -112,6 +117,7 @@ class BrainOpenSystemEngine(
         formationProgress = (elapsedFormation / formationDurationSeconds).coerceIn(0f, 1f),
         settleSecondsRemaining = (settleDurationSeconds - elapsedSettle).coerceAtLeast(0f),
         elapsedRefreshSeconds = elapsedRefresh,
+        refreshCycle = refreshCycle,
         units = units.toList(),
         connections = connections.toList(),
         measurement = lastMeasurement,
@@ -155,15 +161,17 @@ class BrainOpenSystemEngine(
 
     private fun refresh(dt: Float) {
         elapsedRefresh += dt
+        refreshCycle++
         var entered = 0
         var exited = 0
         var vibrationTotal = 0f
         val exitChance = (EXIT_PROBABILITY_PER_SECOND * dt).coerceIn(0f, 1f)
         val relocationChance = (RELOCATION_PROBABILITY_PER_SECOND * dt).coerceIn(0f, 1f)
 
-        // All units are independently eligible for vibration and internal relocation.
+        // Synchronous refresh: calculate the next state for EVERY current unit from the same previous snapshot.
+        val previousFrame = units.toList()
         val survivors = mutableListOf<BrainUnit>()
-        units.forEach { unit ->
+        previousFrame.forEach { unit ->
             var position = keepInsideBrain(unit.position + randomVector(0.0022f))
             vibrationTotal += (position - unit.position).magnitude()
 
@@ -209,7 +217,9 @@ class BrainOpenSystemEngine(
             exitedSystem = exited,
             transferredIntoPattern = enteredPattern,
             transferredOutOfPattern = leftPattern,
-            vibrationDistance = vibrationTotal
+            vibrationDistance = vibrationTotal,
+            refreshCycle = refreshCycle,
+            systemUpdatedTogether = true
         )
         previousCentroid = centroid
         previousPatternMembers = currentIds
