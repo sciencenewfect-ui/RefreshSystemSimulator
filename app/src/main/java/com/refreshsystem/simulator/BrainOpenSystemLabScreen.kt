@@ -120,6 +120,8 @@ fun BrainOpenSystemLabScreen() {
                 BrainValue("System entry / exit", "${snapshot.measurement.enteredSystem} / ${snapshot.measurement.exitedSystem}")
                 BrainValue("Pattern membership in / out", "${snapshot.measurement.transferredIntoPattern} / ${snapshot.measurement.transferredOutOfPattern}")
                 BrainValue("Vibration distance", "%.5f".format(snapshot.measurement.vibrationDistance))
+                BrainValue("Refresh cycle", snapshot.refreshCycle.toString())
+                BrainValue("Whole system refresh", if (snapshot.measurement.systemUpdatedTogether) "Synchronous" else "Waiting")
                 BrainValue("Refresh elapsed", "%.1f sec".format(snapshot.elapsedRefreshSeconds))
             }
         }
