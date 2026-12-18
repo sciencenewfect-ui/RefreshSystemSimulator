@@ -11,14 +11,14 @@ data class OpenSnapshot(val particles:List<OpenParticle>,val links:List<OpenLink
 /** Exploratory open-system toy model. The observation window imposes no target pattern. */
 class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=150) {
  private val random=Random(seed); private val particles=mutableListOf<OpenParticle>(); private val links=mutableListOf<OpenLink>()
- private var nextId=1L; private var referenceCenterX=0f; private var referenceCenterY=0f; private var sourcesOn=true; private var seconds=0f; private var storedEnergy=45f; private var metrics=OpenMetrics(); private val history=mutableListOf<OpenHistoryPoint>(); private var nextHistoryAt=0f
+ private var nextId=1L; private var driftX=.075f; private var driftY=.028f; private var referenceCenterX=0f; private var referenceCenterY=0f; private var sourcesOn=true; private var seconds=0f; private var storedEnergy=45f; private var metrics=OpenMetrics(); private val history=mutableListOf<OpenHistoryPoint>(); private var nextHistoryAt=0f
  init { initializePopulation(); referenceCenterX=0f; referenceCenterY=0f }
  fun setSources(on:Boolean){sourcesOn=on}
- fun reset(){particles.clear();links.clear();history.clear();nextHistoryAt=0f;nextId=1L;seconds=0f;storedEnergy=45f;sourcesOn=true;initializePopulation();referenceCenterX=0f;referenceCenterY=0f;metrics=OpenMetrics()}
+ fun reset(){particles.clear();links.clear();history.clear();nextHistoryAt=0f;nextId=1L;driftX=.075f;driftY=.028f;seconds=0f;storedEnergy=45f;sourcesOn=true;initializePopulation();referenceCenterX=0f;referenceCenterY=0f;metrics=OpenMetrics()}
  fun snapshot()=OpenSnapshot(particles.toList(),links.toList(),metrics,sourcesOn,history.toList(),largest(particles.map{it.id},links))
  fun step(rawDt:Float):OpenSnapshot {
   val dt=rawDt.coerceIn(0f,.06f); if(dt<=0f)return snapshot(); seconds+=dt
-  val oldParticles=particles.toList(); val oldSystemCenter=centroid(particles); val oldLargest=largest(particles.map{it.id},links); val oldCenter=centroid(particles.filter{it.id in oldLargest}); val energyIn=if(sourcesOn)2.4f*dt else 0f; storedEnergy+=energyIn
+  val oldParticles=particles.toList(); val oldSystemCenter=centroid(particles); val currentCenter=oldSystemCenter; if(currentCenter!=null){if((currentCenter.first>.62f&&driftX>0f)||(currentCenter.first<-.62f&&driftX<0f))driftX=-driftX;if((currentCenter.second>.62f&&driftY>0f)||(currentCenter.second<-.62f&&driftY<0f))driftY=-driftY} val oldLargest=largest(particles.map{it.id},links); val oldCenter=centroid(particles.filter{it.id in oldLargest}); val energyIn=if(sourcesOn)2.4f*dt else 0f; storedEnergy+=energyIn
   val oldLinks=links.associateBy{key(it.a,it.b)}; val moved=mutableListOf<OpenParticle>(); var exited=0; var replaced=0; var refreshed=0; var refreshShiftTotal=0f
   // Hypothesis under test: generic local interactions only; no preferred center, shape, or orientation.
   val interactionForce=particles.associate{it.id to (0f to 0f)}.toMutableMap()
@@ -37,10 +37,10 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=150) {
    val force=interactionForce.getValue(p.id)
    val vx=(p.vx+force.first*dt+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.65f,.65f)
    val vy=(p.vy+force.second*dt+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.65f,.65f)
-   val nx=p.x+vx*dt; val ny=p.y+vy*dt
+   val nx=p.x+(vx+driftX)*dt; val ny=p.y+(vy+driftY)*dt
    val localRefresh = sourcesOn && random.nextFloat() < .04f*dt
    if(localRefresh && moved.size<capacity){ val refreshAngle=random.nextFloat()*6.2831855f; val refreshDistance=random.nextFloat()*.18f
-    val nxr=(p.x+kotlin.math.cos(refreshAngle)*refreshDistance).coerceIn(-.98f,.98f); val nyr=(p.y+kotlin.math.sin(refreshAngle)*refreshDistance).coerceIn(-.98f,.98f); val dxr=nxr-p.x; val dyr=nyr-p.y; refreshShiftTotal+=kotlin.math.sqrt(dxr*dxr+dyr*dyr); moved+=particle(nxr,nyr,(p.energy*.35f).coerceAtLeast(.15f)); replaced++; refreshed++ }
+    val nxr=(p.x+driftX*dt+kotlin.math.cos(refreshAngle)*refreshDistance).coerceIn(-.98f,.98f); val nyr=(p.y+driftY*dt+kotlin.math.sin(refreshAngle)*refreshDistance).coerceIn(-.98f,.98f); val dxr=nxr-p.x; val dyr=nyr-p.y; refreshShiftTotal+=kotlin.math.sqrt(dxr*dxr+dyr*dyr); moved+=particle(nxr,nyr,(p.energy*.35f).coerceAtLeast(.15f)); replaced++; refreshed++ }
    else if(kotlin.math.abs(nx)>1.02f||kotlin.math.abs(ny)>1.02f||p.age>42f){exited++;if(sourcesOn&&moved.size<capacity){moved+=particle(if(random.nextBoolean())-1f else 1f,random.nextFloat()*1.8f-.9f,.4f);replaced++}}
    else moved+=p.copy(x=nx,y=ny,vx=vx*(if(storedEnergy>.02f).994f else .965f),vy=vy*(if(storedEnergy>.02f).994f else .965f),energy=(p.energy+drive*.012f*dt).coerceAtMost(1.5f),age=p.age+dt)
   }
@@ -58,7 +58,12 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=150) {
   if(seconds>=nextHistoryAt){history+=OpenHistoryPoint(seconds,systemDisplacement,newLargest.size,patternRadius,newCenter?.first?:0f,newCenter?.second?:0f,patternWidth,patternHeight,if(union.isEmpty())0f else changed*100f/union.size,shapeChange);if(history.size>1800)history.removeAt(0);nextHistoryAt=seconds+1f}
   return snapshot()
  }
- private fun initializePopulation(){val count=(random.nextInt(60,111)/2)*2;repeat(count/2){val angle=random.nextFloat()*6.2831855f;val radius=random.nextFloat()*.28f;val x=kotlin.math.cos(angle)*radius;val y=kotlin.math.sin(angle)*radius;particles+=particle(x,y,random.nextFloat()*.8f);particles+=particle(-x,-y,random.nextFloat()*.8f)}}
+ private fun initializePopulation(){
+  // W is a recognizable initial condition only; no force preserves its geometry.
+  val vertices=listOf(-.48f to -.20f,-.24f to .20f,0f to -.20f,.24f to .20f,.48f to -.20f)
+  for(segment in 0 until vertices.lastIndex){val a=vertices[segment];val b=vertices[segment+1];repeat(19){i->val t=i/18f;val x=a.first+(b.first-a.first)*t+(random.nextFloat()-.5f)*.012f;val y=a.second+(b.second-a.second)*t+(random.nextFloat()-.5f)*.012f;particles+=particle(x,y,random.nextFloat()*.8f)}}
+  repeat(12){val x=(random.nextFloat()-.5f)*1.5f;val y=(random.nextFloat()-.5f)*1.5f;particles+=particle(x,y,random.nextFloat()*.5f)}
+ }
  private fun centroid(group:List<OpenParticle>):Pair<Float,Float>?=if(group.isEmpty())null else (group.sumOf{it.x.toDouble()}/group.size).toFloat() to (group.sumOf{it.y.toDouble()}/group.size).toFloat()
  private fun particle(x:Float,y:Float,e:Float)=OpenParticle(nextId++,x,y,(random.nextFloat()-.5f)*.35f,(random.nextFloat()-.5f)*.35f,e,0f)
  private fun key(a:Long,b:Long):Long{val lo=minOf(a,b);val hi=maxOf(a,b);return(lo shl 32)or(hi and 0xffffffffL)}
