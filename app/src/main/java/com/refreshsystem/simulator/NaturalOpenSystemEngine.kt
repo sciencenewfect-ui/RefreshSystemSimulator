@@ -38,18 +38,8 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=300) {
      fx+=(dx/d)*strength;fy+=(dy/d)*strength;neighbors++
     }
    }
-   // मौजूदा संबंधों का हल्का लचीला प्रभाव: वे स्थानीय जुड़ाव बनाए रखते हैं,
-   // लेकिन W की पूरी आकृति को जकड़कर नहीं रखते।
-   for(link in links){
-    val otherId=when(p.id){link.a->link.b;link.b->link.a;else->continue}
-    val q=particles.firstOrNull{it.id==otherId}?:continue
-    val dx=q.x-p.x;val dy=q.y-p.y;val d2=dx*dx+dy*dy
-    if(d2>1e-8f){
-     val d=kotlin.math.sqrt(d2)
-     val spring=(d-.0105f)*.72f
-     fx+=(dx/d)*spring;fy+=(dy/d)*spring;neighbors++
-    }
-   }
+   // संबंध केवल कणों के जुड़ाव को दर्ज करते हैं; वे कोई अतिरिक्त खिंचाव या
+   // W आकार बचाने वाला बल नहीं लगाते। गति केवल नीचे दिए गए स्थानीय नियमों से आती है।
    val scale=if(neighbors==0)1f else 1f/kotlin.math.sqrt(neighbors.toFloat())
    p.id to (fx*scale to fy*scale)
   }
