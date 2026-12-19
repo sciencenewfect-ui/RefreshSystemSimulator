@@ -98,15 +98,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=300) {
   for(segment in 0 until vertices.lastIndex){val a=vertices[segment];val b=vertices[segment+1];val count=pointsPerSegment[segment];repeat(count){i->val t=i/(count-1).toFloat();val x=a.first+(b.first-a.first)*t+(random.nextFloat()-.5f)*.006f;val y=a.second+(b.second-a.second)*t+(random.nextFloat()-.5f)*.006f;particles+=particle(x,y,random.nextFloat()*.8f)}}
   // प्रयोग एक पहले से बने W आकार से शुरू होता है। केवल पड़ोसी कणों के
   // बीच शुरुआती संबंध हैं; ये लचीले हैं और आगे चलकर टूट या नए बन सकते हैं।
-  var previousId:Long?=null
-  for(segment in 0 until vertices.lastIndex){
-   val startId=nextId-pointsPerSegment[segment]
-   for(i in 0 until pointsPerSegment[segment]){
-    val id=startId+i
-    if(previousId!=null)links+=OpenLink(previousId!!,id)
-    previousId=id
-   }
-  }
+  for(i in 1 until particles.size)links+=OpenLink(particles[i-1].id,particles[i].id)
  }
  private fun normalizedPatternCells(group:List<OpenParticle>):Set<Int>{if(group.isEmpty())return emptySet();val cx=(group.sumOf{it.x.toDouble()}/group.size).toFloat();val cy=(group.sumOf{it.y.toDouble()}/group.size).toFloat();val maxRadius=group.maxOf{p->kotlin.math.max(kotlin.math.abs(p.x-cx),kotlin.math.abs(p.y-cy))}.coerceAtLeast(.001f);val cells=mutableSetOf<Int>();group.forEach{p->val nx=((p.x-cx)/maxRadius).coerceIn(-1f,1f);val ny=((p.y-cy)/maxRadius).coerceIn(-1f,1f);val gx=(((nx+1f)*10f).toInt()).coerceIn(0,19);val gy=(((ny+1f)*10f).toInt()).coerceIn(0,19);cells+=gy*20+gx};return cells}
  private fun occupiedCells(group:List<OpenParticle>):Set<Int>{val cells=mutableSetOf<Int>();group.forEach{p->val gx=(((p.x+1f)*10f).toInt()).coerceIn(0,19);val gy=(((p.y+1f)*10f).toInt()).coerceIn(0,19);cells+=gy*20+gx};return cells}
