@@ -38,6 +38,18 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=300) {
      fx+=(dx/d)*strength;fy+=(dy/d)*strength;neighbors++
     }
    }
+   // मौजूदा संबंधों का हल्का लचीला प्रभाव: वे स्थानीय जुड़ाव बनाए रखते हैं,
+   // लेकिन W की पूरी आकृति को जकड़कर नहीं रखते।
+   for(link in links){
+    val otherId=when(p.id){link.a->link.b;link.b->link.a;else->continue}
+    val q=particles.firstOrNull{it.id==otherId}?:continue
+    val dx=q.x-p.x;val dy=q.y-p.y;val d2=dx*dx+dy*dy
+    if(d2>1e-8f){
+     val d=kotlin.math.sqrt(d2)
+     val spring=(d-.0105f)*.72f
+     fx+=(dx/d)*spring;fy+=(dy/d)*spring;neighbors++
+    }
+   }
    val scale=if(neighbors==0)1f else 1f/kotlin.math.sqrt(neighbors.toFloat())
    p.id to (fx*scale to fy*scale)
   }
@@ -56,11 +68,20 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=300) {
   var entered=replaced
   // Do not inject unrelated random particles at every step. New matter enters only as a replacement for an exiting particle; local refresh happens beside the particle being renewed.
   particles.clear();particles.addAll(moved)
-  // रेखाएँ केवल वर्तमान निकटता दिखाती हैं; वे कणों को बाँधती या खींचती नहीं हैं।
-  // पास आने पर रेखा दिखेगी और दूर जाने पर उसी क्षण हट जाएगी।
+  // पुराने संबंध नवीनीकरण में नए कण तक आगे बढ़ते हैं। बहुत खिंचने पर टूटते हैं;
+  // पास आए कण नया संबंध बना सकते हैं। इस तरह आरंभिक W बंधा हुआ नहीं रहता।
   val next=mutableListOf<OpenLink>()
-  for(i in particles.indices)for(j in i+1 until particles.size){val a=particles[i];val b=particles[j];val dx=a.x-b.x;val dy=a.y-b.y
-   if(dx*dx+dy*dy<.032f*.032f)next+=OpenLink(a.id,b.id)
+  for(link in links){
+   val aId=replacementIds[link.a]?:link.a;val bId=replacementIds[link.b]?:link.b
+   val a=particles.firstOrNull{it.id==aId};val b=particles.firstOrNull{it.id==bId}
+   if(a!=null&&b!=null){val dx=a.x-b.x;val dy=a.y-b.y;if(dx*dx+dy*dy<.060f*.060f)next+=OpenLink(aId,bId)}
+  }
+  val linked=next.map{key(it.a,it.b)}.toMutableSet()
+  for(i in particles.indices)for(j in i+1 until particles.size){
+   val a=particles[i];val b=particles[j];val k=key(a.id,b.id);val dx=a.x-b.x;val dy=a.y-b.y
+   if(k !in linked && dx*dx+dy*dy<.014f*.014f && random.nextFloat()<.12f*dt){
+    next+=OpenLink(a.id,b.id);linked+=k
+   }
   }
   links.clear();links.addAll(next);val loss=minOf(storedEnergy,energyIn*.45f+particles.size*dt*.0012f);storedEnergy=(storedEnergy-loss).coerceAtLeast(0f)
   val newSystemCenter=centroid(particles);val systemMovement=if(oldSystemCenter==null||newSystemCenter==null)0f else kotlin.math.sqrt((newSystemCenter.first-oldSystemCenter.first)*(newSystemCenter.first-oldSystemCenter.first)+(newSystemCenter.second-oldSystemCenter.second)*(newSystemCenter.second-oldSystemCenter.second));val systemDisplacement=if(newSystemCenter==null)0f else kotlin.math.sqrt(newSystemCenter.first*newSystemCenter.first+newSystemCenter.second*newSystemCenter.second);val newLargest=largest(particles.map{it.id},links);val newPattern=particles.filter{it.id in newLargest};val newCenter=centroid(newPattern);val centerShift=if(oldCenter==null||newCenter==null)0f else kotlin.math.sqrt((newCenter.first-oldCenter.first)*(newCenter.first-oldCenter.first)+(newCenter.second-oldCenter.second)*(newCenter.second-oldCenter.second));val patternWidth=if(newPattern.isEmpty())0f else newPattern.maxOf{it.x}-newPattern.minOf{it.x};val patternHeight=if(newPattern.isEmpty())0f else newPattern.maxOf{it.y}-newPattern.minOf{it.y};val centerDrift=if(newCenter==null)0f else kotlin.math.sqrt((newCenter.first-referenceCenterX)*(newCenter.first-referenceCenterX)+(newCenter.second-referenceCenterY)*(newCenter.second-referenceCenterY));val patternRadius=if(newCenter==null||newPattern.isEmpty())0f else kotlin.math.sqrt(newPattern.map{val dx=it.x-newCenter.first;val dy=it.y-newCenter.second;(dx*dx+dy*dy).toDouble()}.average()).toFloat();val union=oldLargest union newLargest;val changed=(oldLargest-newLargest).size+(newLargest-oldLargest).size;val oldById=oldParticles.associateBy{it.id};val newById=particles.associateBy{it.id};val shared=(oldLargest intersect newLargest).filter{it in oldById&&it in newById};var pairDelta=0.0;var pairBase=0.0;var pairCount=0;for(i in shared.indices)for(j in i+1 until shared.size){val a0=oldById.getValue(shared[i]);val b0=oldById.getValue(shared[j]);val a1=newById.getValue(shared[i]);val b1=newById.getValue(shared[j]);val d0=kotlin.math.sqrt((a0.x-b0.x)*(a0.x-b0.x)+(a0.y-b0.y)*(a0.y-b0.y));val d1=kotlin.math.sqrt((a1.x-b1.x)*(a1.x-b1.x)+(a1.y-b1.y)*(a1.y-b1.y));pairDelta+=kotlin.math.abs(d1-d0);pairBase+=d0;pairCount++};val shapeChange=if(pairCount==0||pairBase<1e-8)0f else (pairDelta/pairBase*100.0).toFloat();val groups=components(particles.map{it.id},links)
@@ -75,9 +96,17 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=300) {
   val vertices=listOf(-.48f to -.20f,-.24f to .20f,0f to -.20f,.24f to .20f,.48f to -.20f)
   val pointsPerSegment=listOf(75,75,75,75)
   for(segment in 0 until vertices.lastIndex){val a=vertices[segment];val b=vertices[segment+1];val count=pointsPerSegment[segment];repeat(count){i->val t=i/(count-1).toFloat();val x=a.first+(b.first-a.first)*t+(random.nextFloat()-.5f)*.006f;val y=a.second+(b.second-a.second)*t+(random.nextFloat()-.5f)*.006f;particles+=particle(x,y,random.nextFloat()*.8f)}}
-  // Connect only immediate neighbours along the initial W strokes.
-  // No cross-links are added merely because two distant strokes happen to be close.
-  // आरंभ में कोई जोड़ नहीं: दृश्य रेखाएँ पहले गणना-चरण से केवल निकटता के आधार पर बनेंगी।
+  // प्रयोग एक पहले से बने W आकार से शुरू होता है। केवल पड़ोसी कणों के
+  // बीच शुरुआती संबंध हैं; ये लचीले हैं और आगे चलकर टूट या नए बन सकते हैं।
+  var previousId:Long?=null
+  for(segment in 0 until vertices.lastIndex){
+   val startId=nextId-pointsPerSegment[segment]
+   for(i in 0 until pointsPerSegment[segment]){
+    val id=startId+i
+    if(previousId!=null)links+=OpenLink(previousId!!,id)
+    previousId=id
+   }
+  }
  }
  private fun normalizedPatternCells(group:List<OpenParticle>):Set<Int>{if(group.isEmpty())return emptySet();val cx=(group.sumOf{it.x.toDouble()}/group.size).toFloat();val cy=(group.sumOf{it.y.toDouble()}/group.size).toFloat();val maxRadius=group.maxOf{p->kotlin.math.max(kotlin.math.abs(p.x-cx),kotlin.math.abs(p.y-cy))}.coerceAtLeast(.001f);val cells=mutableSetOf<Int>();group.forEach{p->val nx=((p.x-cx)/maxRadius).coerceIn(-1f,1f);val ny=((p.y-cy)/maxRadius).coerceIn(-1f,1f);val gx=(((nx+1f)*10f).toInt()).coerceIn(0,19);val gy=(((ny+1f)*10f).toInt()).coerceIn(0,19);cells+=gy*20+gx};return cells}
  private fun occupiedCells(group:List<OpenParticle>):Set<Int>{val cells=mutableSetOf<Int>();group.forEach{p->val gx=(((p.x+1f)*10f).toInt()).coerceIn(0,19);val gy=(((p.y+1f)*10f).toInt()).coerceIn(0,19);cells+=gy*20+gx};return cells}
