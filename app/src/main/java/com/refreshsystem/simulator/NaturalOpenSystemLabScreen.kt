@@ -16,11 +16,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private val NBg=Color(0xFF091321); private val NPanel=Color(0xFF142338); private val NAccent=Color(0xFF55E6D0); private val NMuted=Color(0xFFA5B6C9)
 @Composable fun NaturalOpenSystemLabScreen(){
  val engine=remember{NaturalOpenSystemEngine()};var state by remember{mutableStateOf(engine.snapshot())};var running by remember{mutableStateOf(true)};var stepsPerFrame by remember{mutableIntStateOf(1)}
- LaunchedEffect(running,stepsPerFrame){while(running){repeat(stepsPerFrame){state=engine.step(.04f)};delay(40)}}
+ LaunchedEffect(running,stepsPerFrame){while(running){val nextState=withContext(Dispatchers.Default){var result=engine.snapshot();repeat(stepsPerFrame){result=engine.step(.04f)};result};state=nextState;delay(40)}}
  Column(Modifier.fillMaxSize().background(NBg).verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
   Text("REFRESH THEORY • OPEN SYSTEM",color=NAccent,style=MaterialTheme.typography.labelLarge)
   Text("खुला तंत्र — मुख्य प्रयोग",color=Color.White,style=MaterialTheme.typography.headlineSmall)
