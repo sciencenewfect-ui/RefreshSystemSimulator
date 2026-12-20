@@ -21,26 +21,27 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=300) {
   val dt=rawDt.coerceIn(0f,.06f); if(dt<=0f)return snapshot(); seconds+=dt
   val oldParticles=particles.toList(); val oldOccupiedCells=occupiedCells(oldParticles); val oldOccupiedRegionCenter=occupiedCellCenter(oldOccupiedCells); val oldSystemCenter=centroid(particles); val oldLargest=largest(particles.map{it.id},links); val oldPatternCells=normalizedPatternCells(oldParticles); val oldCenter=centroid(particles.filter{it.id in oldLargest}); val energyIn=if(sourcesOn)2.4f*dt else 0f; storedEnergy+=energyIn
   val oldLinks=links.associateBy{key(it.a,it.b)}; val replacementIds=mutableMapOf<Long,Long>(); val moved=mutableListOf<OpenParticle>(); var exited=0; var replaced=0; var refreshed=0; var refreshShiftTotal=0f; var refreshShiftXTotal=0f; var refreshShiftYTotal=0f
-  // Weak, short-range interactions allow local structure to respond without imposing or preserving a W shape.
-  // The initial W is only a starting arrangement; no global shape force or preferred direction is used.
+  // Morse-type pair interaction: a smooth attractive well with strong short-range repulsion.
+  // This is a simplified cohesive-particle model, not a full electromagnetic/chemical-bond simulation.
+  // No global force, fixed anchor, preferred direction, or W-shape preservation is applied.
   val localForces=particles.associate{p->
    var fx=0f;var fy=0f;var neighbors=0
-   // स्वतंत्र स्थानीय प्रभाव: बहुत पास आने पर प्रतिकर्षण, थोड़ी दूरी पर हल्का आकर्षण।
-   // कोई स्थायी जोड़ या शुरुआती W आकार बचाने वाला बल नहीं लगाया जाता।
    for(q in particles){if(q.id==p.id)continue
     val dx=q.x-p.x;val dy=q.y-p.y;val d2=dx*dx+dy*dy
-    if(d2>1e-8f&&d2<.055f*.055f){
+    if(d2>1e-8f&&d2<.075f*.075f){
      val d=kotlin.math.sqrt(d2)
-     val strength=when {
-      d<.014f -> -(.014f-d)*2.2f
-      d<.055f -> (d-.014f)*.035f
-      else -> 0f
-     }
+     val equilibriumDistance=.028f
+     val rangeParameter=35f
+     val wellDepth=.0008f
+     val displacement=d-equilibriumDistance
+     val nearTerm=kotlin.math.exp((-rangeParameter*displacement).coerceIn(-8f,8f))
+     val farTerm=kotlin.math.exp((-2f*rangeParameter*displacement).coerceIn(-8f,8f))
+     // Positive values attract toward q; negative values repel away from q.
+     val strength=(2f*wellDepth*rangeParameter*(nearTerm-farTerm)).coerceIn(-.035f,.035f)
      fx+=(dx/d)*strength;fy+=(dy/d)*strength;neighbors++
     }
    }
-   // संबंध केवल कणों के जुड़ाव को दर्ज करते हैं; वे कोई अतिरिक्त खिंचाव या
-   // W आकार बचाने वाला बल नहीं लगाते। गति केवल नीचे दिए गए स्थानीय नियमों से आती है।
+   // Normalize crowded neighborhoods so force does not grow without bound with particle count.
    val scale=if(neighbors==0)1f else 1f/kotlin.math.sqrt(neighbors.toFloat())
    p.id to (fx*scale to fy*scale)
   }
