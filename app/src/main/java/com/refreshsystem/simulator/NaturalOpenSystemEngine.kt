@@ -54,7 +54,30 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=300) {
    val localRefresh = sourcesOn && random.nextFloat() < .04f*dt
    if(localRefresh && moved.size<capacity){ val refreshAngle=random.nextFloat()*6.2831855f; val refreshDistance=.025f+random.nextFloat()*.015f
     val nxr=(nx+kotlin.math.cos(refreshAngle)*refreshDistance).coerceIn(-.98f,.98f); val nyr=(ny+kotlin.math.sin(refreshAngle)*refreshDistance).coerceIn(-.98f,.98f); val dxr=nxr-p.x; val dyr=nyr-p.y; refreshShiftTotal+=kotlin.math.sqrt(dxr*dxr+dyr*dyr); refreshShiftXTotal+=dxr; refreshShiftYTotal+=dyr; val fresh=particle(nxr,nyr,(p.energy*.35f).coerceAtLeast(.15f)).copy(vx=vx,vy=vy,age=0f); replacementIds[p.id]=fresh.id; moved+=fresh; replaced++; refreshed++ }
-   else if(kotlin.math.abs(nx)>1.02f||kotlin.math.abs(ny)>1.02f||p.age>42f){exited++;if(sourcesOn&&moved.size<capacity){moved+=particle(if(random.nextBoolean())-1f else 1f,random.nextFloat()*1.8f-.9f,.4f);replaced++;boundaryReplacements++;if(kotlin.math.abs(nx)>1.02f||kotlin.math.abs(ny)>1.02f)boundaryExitReplacements++ else ageReplacements++}}
+   else if(kotlin.math.abs(nx)>1.02f||kotlin.math.abs(ny)>1.02f||p.age>42f){
+    exited++
+    if(sourcesOn&&moved.size<capacity){
+     val crossedX=kotlin.math.abs(nx)>1.02f
+     val crossedY=kotlin.math.abs(ny)>1.02f
+     val fresh=if(crossedX||crossedY){
+      // Boundary exit: replace matter at the opposite boundary, preserving the
+      // coordinate along the boundary where possible (a simple through-flow model).
+      val entryX=if(crossedX) if(nx>0f)-.98f else .98f else nx.coerceIn(-.98f,.98f)
+      val entryY=if(crossedY) if(ny>0f)-.98f else .98f else ny.coerceIn(-.98f,.98f)
+      particle(entryX,entryY,.4f)
+     }else{
+      // Age renewal is local: it must not inject an unrelated particle at a wall.
+      val angle=random.nextFloat()*6.2831855f
+      val distance=.025f+random.nextFloat()*.015f
+      particle((p.x+kotlin.math.cos(angle)*distance).coerceIn(-.98f,.98f),
+       (p.y+kotlin.math.sin(angle)*distance).coerceIn(-.98f,.98f),.4f)
+     }
+     moved+=fresh
+     replaced++
+     boundaryReplacements++
+     if(crossedX||crossedY) boundaryExitReplacements++ else ageReplacements++
+    }
+   }
    else moved+=p.copy(x=nx,y=ny,vx=vx*(if(storedEnergy>.02f).982f else .94f),vy=vy*(if(storedEnergy>.02f).982f else .94f),energy=(p.energy+drive*.012f*dt).coerceAtMost(1.5f),age=p.age+dt)
   }
   var entered=replaced
