@@ -70,9 +70,9 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=300) {
    val localRefresh = refreshEnabled && refreshAccumulator>=1f && particleIndex==refreshCursor
    if(localRefresh && moved.size<capacity){ refreshAccumulator-=1f; refreshCursor=(refreshCursor+maxOf(1,particles.size/12))%particles.size; val refreshAngle=random.nextFloat()*6.2831855f; val refreshDistance=.003f+random.nextFloat()*.003f // Keep replacement local so nearby bonds can renew naturally.
     val nxr=(nx+kotlin.math.cos(refreshAngle)*refreshDistance).coerceIn(-.98f,.98f); val nyr=(ny+kotlin.math.sin(refreshAngle)*refreshDistance).coerceIn(-.98f,.98f); val dxr=nxr-p.x; val dyr=nyr-p.y; refreshShiftTotal+=kotlin.math.sqrt(dxr*dxr+dyr*dyr); refreshShiftXTotal+=dxr; refreshShiftYTotal+=dyr; val fresh=particle(nxr,nyr,(p.energy*.35f).coerceAtLeast(.15f)).copy(vx=vx,vy=vy,age=0f); replacementIds[p.id]=fresh.id; moved+=fresh; replaced++; refreshed++ }
-   else if(kotlin.math.abs(nx)>1.02f||kotlin.math.abs(ny)>1.02f||p.age>42f){
+   else if(kotlin.math.abs(nx)>1.02f||kotlin.math.abs(ny)>1.02f||(refreshEnabled&&p.age>42f)){
     exited++
-    if(sourcesOn&&moved.size<capacity){
+    if(sourcesOn&&refreshEnabled&&moved.size<capacity){
      val crossedX=kotlin.math.abs(nx)>1.02f
      val crossedY=kotlin.math.abs(ny)>1.02f
      val fresh=if(crossedX||crossedY){
