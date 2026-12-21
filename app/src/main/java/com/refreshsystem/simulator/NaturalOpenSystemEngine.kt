@@ -3,7 +3,7 @@ package com.refreshsystem.simulator
 import kotlin.random.Random
 
 data class OpenParticle(val id:Long,val x:Float,val y:Float,val vx:Float,val vy:Float,val energy:Float,val age:Float)
-data class OpenLink(val a:Long,val b:Long)
+data class OpenLink(val a:Long,val b:Long,val restLength:Float=.028f)
 data class BrokenLinkVisual(val ax:Float,val ay:Float,val bx:Float,val by:Float)
 data class OpenMetrics(val inside:Int=0,val links:Int=0,val clusters:Int=0,val largestPattern:Int=0,val patternChange:Float=0f,val entered:Int=0,val exited:Int=0,val localReplacements:Int=0,val refreshedPercent:Float=0f,val averageRefreshShift:Float=0f,val patternCenterX:Float=0f,val patternCenterY:Float=0f,val patternCenterShift:Float=0f,val patternWidth:Float=0f,val patternHeight:Float=0f,val centerDriftFromReference:Float=0f,val patternRadiusOfGyration:Float=0f,val patternShapeChangePercent:Float=0f,val systemCenterX:Float=0f,val systemCenterY:Float=0f,val systemDisplacementFromPlaceCenter:Float=0f,val systemCenterMovementPerStep:Float=0f,val internalRearrangementPerStep:Float=0f,val wholeSystemShapeChangePercent:Float=0f,val energyAdded:Float=0f,val energyLost:Float=0f,val storedEnergy:Float=0f,val seconds:Float=0f,val averageRefreshShiftX:Float=0f,val averageRefreshShiftY:Float=0f,val occupiedCellsRetainedPercent:Float=0f,val occupiedRegionRenewalPercent:Float=0f,val occupiedCellsAdded:Int=0,val occupiedCellsVacated:Int=0,val occupiedRegionShift:Float=0f,val patternSimilarityPercent:Float=0f,val initialPatternSimilarityPercent:Float=0f,val initialSimilarityAverage:Float=0f,val initialSimilarityMinimum:Float=0f,val initialSimilarityMaximum:Float=0f,val initialSimilarityLast10sAverage:Float=0f,val initialSimilarityLast10sMinimum:Float=0f,val initialSimilarityLast10sMaximum:Float=0f,val fixedPlaceSimilarityPercent:Float=0f,val brokenLinksThisStep:Int=0,val newLinksThisStep:Int=0,val refreshedLinkBreaksThisStep:Int=0,val totalBrokenLinks:Long=0L,val totalNewLinks:Long=0L,val boundaryZoneParticles:Int=0,val boundaryReplacementsThisStep:Int=0,val boundaryExitReplacementsThisStep:Int=0,val ageReplacementsThisStep:Int=0,val particlesWithLinks:Int=0,val linkedParticlePercent:Float=0f,val oldLinkRetentionPercent:Float=0f)
 data class OpenHistoryPoint(val seconds:Float,val allCenterDistance:Float,val largestGroupSize:Int,val patternRadius:Float,val patternCenterX:Float,val patternCenterY:Float,val patternWidth:Float,val patternHeight:Float,val membershipChange:Float,val shapeChangePercent:Float,val patternSimilarityPercent:Float=0f,val initialPatternSimilarityPercent:Float=0f,val fixedPlaceSimilarityPercent:Float=0f)
@@ -21,6 +21,22 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=300) {
   val dt=rawDt.coerceIn(0f,.06f); if(dt<=0f)return snapshot(); seconds+=dt
   val oldParticles=particles.toList(); val oldOccupiedCells=occupiedCells(oldParticles); val oldOccupiedRegionCenter=occupiedCellCenter(oldOccupiedCells); val oldSystemCenter=centroid(particles); val oldLargest=largest(particles.map{it.id},links); val oldPatternCells=normalizedPatternCells(oldParticles); val oldCenter=centroid(particles.filter{it.id in oldLargest}); val energyIn=if(sourcesOn)2.4f*dt else 0f; storedEnergy+=energyIn
   val oldLinks=links.associateBy{key(it.a,it.b)}; val replacementIds=mutableMapOf<Long,Long>(); val moved=mutableListOf<OpenParticle>(); var exited=0; var replaced=0; var refreshed=0; var boundaryReplacements=0; var boundaryExitReplacements=0; var ageReplacements=0; var refreshShiftTotal=0f; var refreshShiftXTotal=0f; var refreshShiftYTotal=0f
+  // Existing links also exert a local spring-like restoring force. Each link keeps
+  // the distance at which it formed; this is not a global anchor or W-shape lock.
+  val linkForces=mutableMapOf<Long,Pair<Float,Float>>()
+  val particleById=particles.associateBy{it.id}
+  for(link in links){
+   val a=particleById[link.a]?:continue;val b=particleById[link.b]?:continue
+   val dx=b.x-a.x;val dy=b.y-a.y;val d2=dx*dx+dy*dy
+   if(d2>1e-8f){
+    val d=kotlin.math.sqrt(d2);val stretch=d-link.restLength
+    val strength=(stretch*1.8f).coerceIn(-.045f,.045f)
+    val fx=(dx/d)*strength;val fy=(dy/d)*strength
+    val af=linkForces[a.id]?: (0f to 0f);val bf=linkForces[b.id]?: (0f to 0f)
+    linkForces[a.id]=(af.first+fx to af.second+fy)
+    linkForces[b.id]=(bf.first-fx to bf.second-fy)
+   }
+  }
   // Morse-type pair interaction: a smooth attractive well with strong short-range repulsion.
   // This is a simplified cohesive-particle model, not a full electromagnetic/chemical-bond simulation.
   // No global force, fixed anchor, preferred direction, or W-shape preservation is applied.
@@ -47,9 +63,9 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=300) {
   }
   particles.forEach{p->
    val drive=(storedEnergy/90f).coerceIn(0f,1.2f); val jitter=if(storedEnergy>.05f).11f else .025f
-   val force=localForces[p.id]?: (0f to 0f)
-   val vx=(p.vx+force.first*dt+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.18f,.18f)
-   val vy=(p.vy+force.second*dt+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.18f,.18f)
+   val force=localForces[p.id]?: (0f to 0f);val bondForce=linkForces[p.id]?: (0f to 0f)
+   val vx=(p.vx+(force.first+bondForce.first)*dt+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.18f,.18f)
+   val vy=(p.vy+(force.second+bondForce.second)*dt+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.18f,.18f)
    val nx=p.x+(vx+driftX)*dt; val ny=p.y+(vy+driftY)*dt
    val localRefresh = sourcesOn && random.nextFloat() < .04f*dt
    if(localRefresh && moved.size<capacity){ val refreshAngle=random.nextFloat()*6.2831855f; val refreshDistance=.025f+random.nextFloat()*.015f
@@ -88,7 +104,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=300) {
   val next=mutableListOf<OpenLink>()
   for(link in links){
    val a=particles.firstOrNull{it.id==link.a};val b=particles.firstOrNull{it.id==link.b}
-   if(a!=null&&b!=null){val dx=a.x-b.x;val dy=a.y-b.y;if(dx*dx+dy*dy<.060f*.060f)next+=link}
+   if(a!=null&&b!=null){val dx=a.x-b.x;val dy=a.y-b.y;if(dx*dx+dy*dy<maxOf(link.restLength*4f,.045f).let{it*it})next+=link}
   }
   val retainedOldKeys=next.map{key(it.a,it.b)}.toSet()
   val oldParticleById=oldParticles.associateBy{it.id}
@@ -105,7 +121,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=300) {
   for(i in particles.indices)for(j in i+1 until particles.size){
    val a=particles[i];val b=particles[j];val k=key(a.id,b.id);val dx=a.x-b.x;val dy=a.y-b.y
    if(k !in linked && dx*dx+dy*dy<.014f*.014f && random.nextFloat()<.12f*dt){
-    val freshLink=OpenLink(a.id,b.id);next+=freshLink;formedNow+=freshLink;linked+=k;newThisStep++
+    val freshLink=OpenLink(a.id,b.id,kotlin.math.sqrt(dx*dx+dy*dy));next+=freshLink;formedNow+=freshLink;linked+=k;newThisStep++
    }
   }
   totalBrokenLinks+=brokenThisStep;totalNewLinks+=newThisStep;lastNewLinks=formedNow
@@ -124,7 +140,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=300) {
   for(segment in 0 until vertices.lastIndex){val a=vertices[segment];val b=vertices[segment+1];val count=pointsPerSegment[segment];repeat(count){i->val t=i/(count-1).toFloat();val x=a.first+(b.first-a.first)*t+(random.nextFloat()-.5f)*.006f;val y=a.second+(b.second-a.second)*t+(random.nextFloat()-.5f)*.006f;particles+=particle(x,y,random.nextFloat()*.8f)}}
   // प्रयोग एक पहले से बने W आकार से शुरू होता है। केवल पड़ोसी कणों के
   // बीच शुरुआती संबंध हैं; ये लचीले हैं और आगे चलकर टूट या नए बन सकते हैं।
-  for(i in 1 until particles.size)links+=OpenLink(particles[i-1].id,particles[i].id)
+  for(i in 1 until particles.size){val a=particles[i-1];val b=particles[i];val dx=b.x-a.x;val dy=b.y-a.y;links+=OpenLink(a.id,b.id,kotlin.math.sqrt(dx*dx+dy*dy))}
  }
  private fun normalizedPatternCells(group:List<OpenParticle>):Set<Int>{if(group.isEmpty())return emptySet();val cx=(group.sumOf{it.x.toDouble()}/group.size).toFloat();val cy=(group.sumOf{it.y.toDouble()}/group.size).toFloat();val maxRadius=group.maxOf{p->kotlin.math.max(kotlin.math.abs(p.x-cx),kotlin.math.abs(p.y-cy))}.coerceAtLeast(.001f);val cells=mutableSetOf<Int>();group.forEach{p->val nx=((p.x-cx)/maxRadius).coerceIn(-1f,1f);val ny=((p.y-cy)/maxRadius).coerceIn(-1f,1f);val gx=(((nx+1f)*10f).toInt()).coerceIn(0,19);val gy=(((ny+1f)*10f).toInt()).coerceIn(0,19);cells+=gy*20+gx};return cells}
  private fun occupiedCells(group:List<OpenParticle>):Set<Int>{val cells=mutableSetOf<Int>();group.forEach{p->val gx=(((p.x+1f)*10f).toInt()).coerceIn(0,19);val gy=(((p.y+1f)*10f).toInt()).coerceIn(0,19);cells+=gy*20+gx};return cells}
