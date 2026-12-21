@@ -131,12 +131,30 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=300) {
   }
   var formedSpringPotential=0f
   val linked=retainedOldKeys.toMutableSet()
+  val previousLinkKeys=links.map{key(it.a,it.b)}.toHashSet()
   val formedNow=mutableListOf<OpenLink>()
   var newThisStep=0
-  for(i in particles.indices)for(j in i+1 until particles.size){
-   val a=particles[i];val b=particles[j];val k=key(a.id,b.id);val dx=a.x-b.x;val dy=a.y-b.y
-   if(k !in linked && dx*dx+dy*dy<.014f*.014f && random.nextFloat()<.12f*dt){
-    val freshLink=OpenLink(a.id,b.id,kotlin.math.sqrt(dx*dx+dy*dy));next+=freshLink;formedNow+=freshLink;linked+=k;newThisStep++;formedSpringPotential+=0f
+  // One coordinated refresh transaction: all particle positions above were
+  // calculated from the same old snapshot. In this same cycle, broken links
+  // are paired with eligible new links wherever nearby, previously unlinked
+  // particles allow it. No distant or artificial link is forced into existence.
+  val linkCandidates=mutableListOf<Pair<OpenLink,Float>>()
+  if(brokenThisStep>0){
+   for(i in particles.indices)for(j in i+1 until particles.size){
+    val a=particles[i];val b=particles[j];val k=key(a.id,b.id)
+    if(k in linked||k in previousLinkKeys)continue
+    val dx=a.x-b.x;val dy=a.y-b.y;val distanceSquared=dx*dx+dy*dy
+    if(distanceSquared<.014f*.014f){
+     val distance=kotlin.math.sqrt(distanceSquared)
+     linkCandidates+=OpenLink(a.id,b.id,distance) to distance
+    }
+   }
+   linkCandidates.sortBy{it.second}
+   val renewalCount=minOf(brokenThisStep,linkCandidates.size)
+   for(index in 0 until renewalCount){
+    val freshLink=linkCandidates[index].first
+    next+=freshLink;formedNow+=freshLink;linked+=key(freshLink.a,freshLink.b)
+    newThisStep++;formedSpringPotential+=0f
    }
   }
   totalBrokenLinks+=brokenThisStep;totalNewLinks+=newThisStep;lastNewLinks=formedNow
