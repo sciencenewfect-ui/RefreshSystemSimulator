@@ -182,7 +182,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=300) {
   repeat(count){i->
    val t=if(count<=1)0f else i/(count-1).toFloat()
    val x=startX+(endX-startX)*t
-   particles+=particle(x,0f,random.nextFloat()*.8f)
+   particles+=particle(x,0f,random.nextFloat()*.8f).copy(vx=0f,vy=0f)
   }
   // Initial nearest-neighbour links form one simple open chain.
   for(i in 1 until particles.size){
