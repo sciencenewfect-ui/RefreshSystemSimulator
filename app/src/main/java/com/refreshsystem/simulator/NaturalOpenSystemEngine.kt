@@ -114,13 +114,29 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=300) {
   val brokenThisStep=(links.size-retainedOldKeys.size).coerceAtLeast(0)
   val refreshedBreaks=links.count{(it.a in replacementIds||it.b in replacementIds)&&key(it.a,it.b) !in retainedOldKeys}
   val oldLinkRetentionPercent=if(links.isEmpty())100f else retainedOldKeys.size*100f/links.size
+  // Exploratory spring-potential bookkeeping (not chemical bond energy).
+  // A stretched spring stores 1/2*k*(r-r0)^2; deleting it removes that
+  // stored potential from the active-link ledger. New links start at r0.
+  val springK=6.5f
+  var brokenSpringPotential=0f
+  for(link in links){
+   if(key(link.a,link.b) !in retainedOldKeys){
+    val a=oldParticleById[link.a];val b=oldParticleById[link.b]
+    if(a!=null&&b!=null){
+     val dx=b.x-a.x;val dy=b.y-a.y
+     val stretch=kotlin.math.sqrt(dx*dx+dy*dy)-link.restLength
+     brokenSpringPotential+=.5f*springK*stretch*stretch
+    }
+   }
+  }
+  var formedSpringPotential=0f
   val linked=retainedOldKeys.toMutableSet()
   val formedNow=mutableListOf<OpenLink>()
   var newThisStep=0
   for(i in particles.indices)for(j in i+1 until particles.size){
    val a=particles[i];val b=particles[j];val k=key(a.id,b.id);val dx=a.x-b.x;val dy=a.y-b.y
    if(k !in linked && dx*dx+dy*dy<.014f*.014f && random.nextFloat()<.12f*dt){
-    val freshLink=OpenLink(a.id,b.id,kotlin.math.sqrt(dx*dx+dy*dy));next+=freshLink;formedNow+=freshLink;linked+=k;newThisStep++
+    val freshLink=OpenLink(a.id,b.id,kotlin.math.sqrt(dx*dx+dy*dy));next+=freshLink;formedNow+=freshLink;linked+=k;newThisStep++;formedSpringPotential+=0f
    }
   }
   totalBrokenLinks+=brokenThisStep;totalNewLinks+=newThisStep;lastNewLinks=formedNow
