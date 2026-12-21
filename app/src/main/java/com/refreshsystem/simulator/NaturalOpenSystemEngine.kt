@@ -29,9 +29,14 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=300) {
    val a=particleById[link.a]?:continue;val b=particleById[link.b]?:continue
    val dx=b.x-a.x;val dy=b.y-a.y;val d2=dx*dx+dy*dy
    if(d2>1e-8f){
-    val d=kotlin.math.sqrt(d2);val stretch=d-link.restLength
-    val strength=(stretch*1.8f).coerceIn(-.045f,.045f)
-    val fx=(dx/d)*strength;val fy=(dy/d)*strength
+    val d=kotlin.math.sqrt(d2);val ux=dx/d;val uy=dy/d
+    val stretch=d-link.restLength
+    // Local bond elasticity plus damping of relative motion along this bond.
+    // This preserves neither the W shape nor a global position; bonds may rotate,
+    // reorganize, and break when their extension exceeds the rupture threshold.
+    val relativeSpeed=(b.vx-a.vx)*ux+(b.vy-a.vy)*uy
+    val strength=(stretch*6.5f+relativeSpeed*.08f).coerceIn(-.06f,.06f)
+    val fx=ux*strength;val fy=uy*strength
     val af=linkForces[a.id]?: (0f to 0f);val bf=linkForces[b.id]?: (0f to 0f)
     linkForces[a.id]=(af.first+fx to af.second+fy)
     linkForces[b.id]=(bf.first-fx to bf.second-fy)
@@ -88,7 +93,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=300) {
      if(crossedX||crossedY) boundaryExitReplacements++ else ageReplacements++
     }
    }
-   else moved+=p.copy(x=nx,y=ny,vx=vx*(if(storedEnergy>.02f).982f else .94f),vy=vy*(if(storedEnergy>.02f).982f else .94f),energy=(p.energy+drive*.012f*dt).coerceAtMost(1.5f),age=p.age+dt)
+   else moved+=p.copy(x=nx,y=ny,vx=vx*(if(storedEnergy>.02f).96f else .94f),vy=vy*(if(storedEnergy>.02f).96f else .94f),energy=(p.energy+drive*.012f*dt).coerceAtMost(1.5f),age=p.age+dt)
   }
   var entered=replaced
   // Do not inject unrelated random particles at every step. New matter enters only as a replacement for an exiting particle; local refresh happens beside the particle being renewed.
