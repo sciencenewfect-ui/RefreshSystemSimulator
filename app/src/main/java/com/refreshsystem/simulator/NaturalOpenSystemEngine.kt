@@ -67,7 +67,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=300) {
    val vy=(p.vy+(force.second+bondForce.second)*dt+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.18f,.18f)
    val nx=p.x+(vx+driftX)*dt; val ny=p.y+(vy+driftY)*dt
    val localRefresh = sourcesOn && refreshAccumulator>=1f && particleIndex==refreshCursor
-   if(localRefresh && moved.size<capacity){ refreshAccumulator-=1f; refreshCursor=(refreshCursor+maxOf(1,particles.size/12))%particles.size; val refreshAngle=random.nextFloat()*6.2831855f; val refreshDistance=.025f+random.nextFloat()*.015f
+   if(localRefresh && moved.size<capacity){ refreshAccumulator-=1f; refreshCursor=(refreshCursor+maxOf(1,particles.size/12))%particles.size; val refreshAngle=random.nextFloat()*6.2831855f; val refreshDistance=.003f+random.nextFloat()*.003f // Keep replacement local so nearby bonds can renew naturally.
     val nxr=(nx+kotlin.math.cos(refreshAngle)*refreshDistance).coerceIn(-.98f,.98f); val nyr=(ny+kotlin.math.sin(refreshAngle)*refreshDistance).coerceIn(-.98f,.98f); val dxr=nxr-p.x; val dyr=nyr-p.y; refreshShiftTotal+=kotlin.math.sqrt(dxr*dxr+dyr*dyr); refreshShiftXTotal+=dxr; refreshShiftYTotal+=dyr; val fresh=particle(nxr,nyr,(p.energy*.35f).coerceAtLeast(.15f)).copy(vx=vx,vy=vy,age=0f); replacementIds[p.id]=fresh.id; moved+=fresh; replaced++; refreshed++ }
    else if(kotlin.math.abs(nx)>1.02f||kotlin.math.abs(ny)>1.02f||p.age>42f){
     exited++
@@ -83,7 +83,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=300) {
      }else{
       // Age renewal is local: it must not inject an unrelated particle at a wall.
       val angle=random.nextFloat()*6.2831855f
-      val distance=.025f+random.nextFloat()*.015f
+      val distance=.003f+random.nextFloat()*.003f // Age renewal also stays local to the outgoing particle.
       particle((p.x+kotlin.math.cos(angle)*distance).coerceIn(-.98f,.98f),
        (p.y+kotlin.math.sin(angle)*distance).coerceIn(-.98f,.98f),.4f)
      }
