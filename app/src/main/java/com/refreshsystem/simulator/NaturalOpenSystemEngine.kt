@@ -37,29 +37,23 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=300) {
     linkForces[b.id]=(bf.first-fx to bf.second-fy)
    }
   }
-  // Morse-type pair interaction: a smooth attractive well with strong short-range repulsion.
-  // This is a simplified cohesive-particle model, not a full electromagnetic/chemical-bond simulation.
-  // No global force, fixed anchor, preferred direction, or W-shape preservation is applied.
+  // Non-bonded particles use excluded-volume repulsion only. Cohesion is
+  // represented by the flexible local links above; applying a second attractive
+  // force to already bonded particles (and across nearby W arms) caused the
+  // initial chain to bunch into compact clumps. No global shape or position lock.
+  val bondedKeys=links.map{key(it.a,it.b)}.toHashSet()
   val localForces=particles.associate{p->
-   var fx=0f;var fy=0f;var neighbors=0
-   for(q in particles){if(q.id==p.id)continue
+   var fx=0f;var fy=0f
+   for(q in particles){if(q.id==p.id||key(p.id,q.id) in bondedKeys)continue
     val dx=q.x-p.x;val dy=q.y-p.y;val d2=dx*dx+dy*dy
-    if(d2>1e-8f&&d2<.075f*.075f){
+    val contactDistance=.0065f
+    if(d2>1e-10f&&d2<contactDistance*contactDistance){
      val d=kotlin.math.sqrt(d2)
-     val equilibriumDistance=.028f
-     val rangeParameter=35f
-     val wellDepth=.0008f
-     val displacement=d-equilibriumDistance
-     val nearTerm=kotlin.math.exp((-rangeParameter*displacement).coerceIn(-8f,8f))
-     val farTerm=kotlin.math.exp((-2f*rangeParameter*displacement).coerceIn(-8f,8f))
-     // Positive values attract toward q; negative values repel away from q.
-     val strength=(2f*wellDepth*rangeParameter*(nearTerm-farTerm)).coerceIn(-.035f,.035f)
-     fx+=(dx/d)*strength;fy+=(dy/d)*strength;neighbors++
+     val strength=((contactDistance-d)*.65f).coerceIn(0f,.012f)
+     fx-=(dx/d)*strength;fy-=(dy/d)*strength
     }
    }
-   // Normalize crowded neighborhoods so force does not grow without bound with particle count.
-   val scale=if(neighbors==0)1f else 1f/kotlin.math.sqrt(neighbors.toFloat())
-   p.id to (fx*scale to fy*scale)
+   p.id to (fx to fy)
   }
   particles.forEach{p->
    val drive=(storedEnergy/90f).coerceIn(0f,1.2f); val jitter=if(storedEnergy>.05f).11f else .025f
