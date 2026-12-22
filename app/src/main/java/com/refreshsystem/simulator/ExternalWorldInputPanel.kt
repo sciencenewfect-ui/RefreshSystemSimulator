@@ -49,6 +49,7 @@ fun ExternalWorldInputPanel(openMetrics: OpenMetrics, onObservation: (WorldObser
     var soundLevel by remember { mutableFloatStateOf(0f) }
     var status by remember { mutableStateOf("कैमरा और माइक्रोफोन बंद हैं।") }
     var previewView by remember { mutableStateOf<PreviewView?>(null) }
+    var useFrontCamera by remember { mutableStateOf(false) }
     val latestMetrics by rememberUpdatedState(openMetrics)
     val latestObservationCallback by rememberUpdatedState(onObservation)
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
@@ -63,7 +64,7 @@ fun ExternalWorldInputPanel(openMetrics: OpenMetrics, onObservation: (WorldObser
         }
     }
 
-    DisposableEffect(active, cameraGranted, lifecycleOwner, previewView) {
+    DisposableEffect(active, cameraGranted, lifecycleOwner, previewView, useFrontCamera) {
         val view = previewView
         if (!active || !cameraGranted || view == null) return@DisposableEffect onDispose { }
         val providerFuture = ProcessCameraProvider.getInstance(context)
@@ -102,7 +103,7 @@ fun ExternalWorldInputPanel(openMetrics: OpenMetrics, onObservation: (WorldObser
                     } finally { image.close() }
                 }
                 cameraProvider.unbindAll()
-                cameraProvider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
+                cameraProvider.bindToLifecycle(lifecycleOwner, if (useFrontCamera) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
             } catch (_: Exception) {
                 status = "कैमरा शुरू नहीं हो सका।"
             }
@@ -165,6 +166,12 @@ fun ExternalWorldInputPanel(openMetrics: OpenMetrics, onObservation: (WorldObser
                 modifier = Modifier.fillMaxWidth().height(190.dp)
             )
         }
+        if (active && cameraGranted) {
+            OutlinedButton(onClick = { useFrontCamera = !useFrontCamera }) {
+                Text(if (useFrontCamera) "पीछे का कैमरा इस्तेमाल करें" else "आगे का कैमरा इस्तेमाल करें")
+            }
+        }
+        Text(if (active) "वर्तमान कैमरा: ${if (useFrontCamera) "आगे" else "पीछे"}" else "कैमरा अभी बंद है।", style = MaterialTheme.typography.bodySmall)
         Text(status, style = MaterialTheme.typography.bodySmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = {
