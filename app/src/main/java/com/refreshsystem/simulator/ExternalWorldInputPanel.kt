@@ -47,7 +47,10 @@ fun ExternalWorldInputPanel(openMetrics: OpenMetrics, onObservation: (WorldObser
     var brightness by remember { mutableFloatStateOf(0f) }
     var visualChange by remember { mutableFloatStateOf(0f) }
     var soundLevel by remember { mutableFloatStateOf(0f) }
-    var status by remember { mutableStateOf("कैमरा और माइक्रोफोन बंद हैं।") }\n    val latestMetrics by rememberUpdatedState(openMetrics)\n    val latestObservationCallback by rememberUpdatedState(onObservation)
+    var status by remember { mutableStateOf("कैमरा और माइक्रोफोन बंद हैं।") }
+    var previewView by remember { mutableStateOf<PreviewView?>(null) }
+    val latestMetrics by rememberUpdatedState(openMetrics)
+    val latestObservationCallback by rememberUpdatedState(onObservation)
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         cameraGranted = result[Manifest.permission.CAMERA] == true
         micGranted = result[Manifest.permission.RECORD_AUDIO] == true
@@ -60,19 +63,19 @@ fun ExternalWorldInputPanel(openMetrics: OpenMetrics, onObservation: (WorldObser
         }
     }
 
-    DisposableEffect(active, cameraGranted, lifecycleOwner) {
-        if (!active || !cameraGranted) return@DisposableEffect onDispose { }
+    DisposableEffect(active, cameraGranted, lifecycleOwner, previewView) {
+        val view = previewView
+        if (!active || !cameraGranted || view == null) return@DisposableEffect onDispose { }
         val providerFuture = ProcessCameraProvider.getInstance(context)
         val executor = Executors.newSingleThreadExecutor()
         var provider: ProcessCameraProvider? = null
-        var previewView: PreviewView? = null
         var previous = -1f
         val listener = Runnable {
             try {
                 val cameraProvider = providerFuture.get()
                 provider = cameraProvider
                 val preview = Preview.Builder().build()
-                preview.setSurfaceProvider(previewView?.surfaceProvider)
+                preview.setSurfaceProvider(view.surfaceProvider)
                 val analysis = ImageAnalysis.Builder()
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                     .build()
@@ -91,7 +94,9 @@ fun ExternalWorldInputPanel(openMetrics: OpenMetrics, onObservation: (WorldObser
                                 val value = sum.toFloat() / count / 255f
                                 brightness = value
                                 visualChange = if (previous < 0f) 0f else kotlin.math.abs(value - previous)
-                                previous = value\n                                val m = latestMetrics\n                                latestObservationCallback(WorldObservation(value, visualChange, soundLevel, m.inside.toFloat(), m.patternWidth, m.patternHeight, m.systemCenterX, m.systemCenterY, m.refreshedPercent))
+                                previous = value
+                                val m = latestMetrics
+                                latestObservationCallback(WorldObservation(value, visualChange, soundLevel, m.inside.toFloat(), m.patternWidth, m.patternHeight, m.systemCenterX, m.systemCenterY, m.refreshedPercent))
                             }
                         }
                     } finally { image.close() }
@@ -135,7 +140,9 @@ fun ExternalWorldInputPanel(openMetrics: OpenMetrics, onObservation: (WorldObser
                                 val v = samples[i].toDouble() / 32768.0
                                 sum += v * v
                             }
-                            soundLevel = sqrt(sum / read).toFloat()\n                            val m = latestMetrics\n                            latestObservationCallback(WorldObservation(brightness, visualChange, soundLevel, m.inside.toFloat(), m.patternWidth, m.patternHeight, m.systemCenterX, m.systemCenterY, m.refreshedPercent))
+                            soundLevel = sqrt(sum / read).toFloat()
+                            val m = latestMetrics
+                            latestObservationCallback(WorldObservation(brightness, visualChange, soundLevel, m.inside.toFloat(), m.patternWidth, m.patternHeight, m.systemCenterX, m.systemCenterY, m.refreshedPercent))
                         }
                         delay(80)
                     }
