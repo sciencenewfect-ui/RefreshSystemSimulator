@@ -62,7 +62,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=300) {
    p.id to (fx to fy)
   }
   particles.forEachIndexed{particleIndex,p->
-   val drive=(storedEnergy/90f).coerceIn(0f,1.2f); val jitter=if(storedEnergy>.05f).035f else .012f
+   val drive=(storedEnergy/90f).coerceIn(0f,1.2f); val jitter=if(storedEnergy>.05f).006f else .003f
    val force=localForces[p.id]?: (0f to 0f);val bondForce=linkForces[p.id]?: (0f to 0f)
    val vx=(p.vx+(force.first+bondForce.first)*dt+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.18f,.18f)
    val vy=(p.vy+(force.second+bondForce.second)*dt+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.18f,.18f)
@@ -94,7 +94,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=300) {
      if(crossedX||crossedY) boundaryExitReplacements++ else ageReplacements++
     }
    }
-   else moved+=p.copy(x=nx,y=ny,vx=vx*(if(storedEnergy>.02f).90f else .88f),vy=vy*(if(storedEnergy>.02f).90f else .88f),energy=(p.energy+drive*.012f*dt).coerceAtMost(1.5f),age=p.age+dt)
+   else moved+=p.copy(x=nx,y=ny,vx=vx*(if(storedEnergy>.02f).82f else .80f),vy=vy*(if(storedEnergy>.02f).82f else .80f),energy=(p.energy+drive*.012f*dt).coerceAtMost(1.5f),age=p.age+dt)
   }
   var entered=replaced
   // Do not inject unrelated random particles at every step. New matter enters only as a replacement for an exiting particle; local refresh happens beside the particle being renewed.
@@ -151,18 +151,32 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=300) {
     val a=particles[i];val b=particles[j];val k=key(a.id,b.id)
     if(k in linked||k in previousLinkKeys)continue
     val dx=a.x-b.x;val dy=a.y-b.y;val distanceSquared=dx*dx+dy*dy
-    if(distanceSquared<.020f*.020f){
+    if(distanceSquared<.050f*.050f){
      val distance=kotlin.math.sqrt(distanceSquared)
      linkCandidates+=OpenLink(a.id,b.id,distance) to distance
     }
    }
    linkCandidates.sortBy{it.second}
    eligibleCandidatesThisStep=linkCandidates.size
-   val renewalCount=minOf(brokenThisStep,linkCandidates.size)
-   for(index in 0 until renewalCount){
-    val freshLink=linkCandidates[index].first
-    next+=freshLink;formedNow+=freshLink;linked+=key(freshLink.a,freshLink.b)
-    newThisStep++;formedSpringPotential+=0f
+   // Repair only local gaps, preferring the nearest available pairs.
+   // Limit each particle to two neighbours so the original chain-like
+   // organization is not replaced by an artificial dense mesh.
+   val degree=mutableMapOf<Long,Int>()
+   next.forEach { link ->
+    degree[link.a]=(degree[link.a]?:0)+1
+    degree[link.b]=(degree[link.b]?:0)+1
+   }
+   val renewalLimit=minOf(brokenThisStep,linkCandidates.size)
+   for(candidate in linkCandidates){
+    if(newThisStep>=renewalLimit) break
+    val freshLink=candidate.first
+    if((degree[freshLink.a]?:0)>=2 || (degree[freshLink.b]?:0)>=2) continue
+    next+=freshLink
+    formedNow+=freshLink
+    linked+=key(freshLink.a,freshLink.b)
+    degree[freshLink.a]=(degree[freshLink.a]?:0)+1
+    degree[freshLink.b]=(degree[freshLink.b]?:0)+1
+    newThisStep++
    }
   }
   totalBrokenLinks+=brokenThisStep;totalNewLinks+=newThisStep;lastNewLinks=formedNow
