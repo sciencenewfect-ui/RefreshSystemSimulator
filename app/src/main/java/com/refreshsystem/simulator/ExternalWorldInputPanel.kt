@@ -34,7 +34,7 @@ import kotlin.math.sqrt
  * semantic interpretations of the external world.
  */
 @Composable
-fun ExternalWorldInputPanel() {
+fun ExternalWorldInputPanel(openMetrics: OpenMetrics, onObservation: (WorldObservation) -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var active by remember { mutableStateOf(false) }
@@ -47,7 +47,7 @@ fun ExternalWorldInputPanel() {
     var brightness by remember { mutableFloatStateOf(0f) }
     var visualChange by remember { mutableFloatStateOf(0f) }
     var soundLevel by remember { mutableFloatStateOf(0f) }
-    var status by remember { mutableStateOf("कैमरा और माइक्रोफोन बंद हैं।") }
+    var status by remember { mutableStateOf("कैमरा और माइक्रोफोन बंद हैं।") }\n    val latestMetrics by rememberUpdatedState(openMetrics)\n    val latestObservationCallback by rememberUpdatedState(onObservation)
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         cameraGranted = result[Manifest.permission.CAMERA] == true
         micGranted = result[Manifest.permission.RECORD_AUDIO] == true
@@ -91,7 +91,7 @@ fun ExternalWorldInputPanel() {
                                 val value = sum.toFloat() / count / 255f
                                 brightness = value
                                 visualChange = if (previous < 0f) 0f else kotlin.math.abs(value - previous)
-                                previous = value
+                                previous = value\n                                val m = latestMetrics\n                                latestObservationCallback(WorldObservation(value, visualChange, soundLevel, m.inside.toFloat(), m.patternWidth, m.patternHeight, m.systemCenterX, m.systemCenterY, m.refreshedPercent))
                             }
                         }
                     } finally { image.close() }
@@ -135,7 +135,7 @@ fun ExternalWorldInputPanel() {
                                 val v = samples[i].toDouble() / 32768.0
                                 sum += v * v
                             }
-                            soundLevel = sqrt(sum / read).toFloat()
+                            soundLevel = sqrt(sum / read).toFloat()\n                            val m = latestMetrics\n                            latestObservationCallback(WorldObservation(brightness, visualChange, soundLevel, m.inside.toFloat(), m.patternWidth, m.patternHeight, m.systemCenterX, m.systemCenterY, m.refreshedPercent))
                         }
                         delay(80)
                     }
