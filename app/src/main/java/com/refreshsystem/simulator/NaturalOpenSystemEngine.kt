@@ -36,7 +36,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=300) {
     // This preserves neither the W shape nor a global position; bonds may rotate,
     // reorganize, and break when their extension exceeds the rupture threshold.
     val relativeSpeed=(b.vx-a.vx)*ux+(b.vy-a.vy)*uy
-    val strength=(stretch*6.5f+relativeSpeed*.08f).coerceIn(-.06f,.06f)
+    val strength=(stretch*14.0f+relativeSpeed*.24f).coerceIn(-.09f,.09f)
     val fx=ux*strength;val fy=uy*strength
     val af=linkForces[a.id]?: (0f to 0f);val bf=linkForces[b.id]?: (0f to 0f)
     linkForces[a.id]=(af.first+fx to af.second+fy)
@@ -62,7 +62,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=300) {
    p.id to (fx to fy)
   }
   particles.forEachIndexed{particleIndex,p->
-   val drive=(storedEnergy/90f).coerceIn(0f,1.2f); val jitter=if(storedEnergy>.05f).11f else .025f
+   val drive=(storedEnergy/90f).coerceIn(0f,1.2f); val jitter=if(storedEnergy>.05f).035f else .012f
    val force=localForces[p.id]?: (0f to 0f);val bondForce=linkForces[p.id]?: (0f to 0f)
    val vx=(p.vx+(force.first+bondForce.first)*dt+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.18f,.18f)
    val vy=(p.vy+(force.second+bondForce.second)*dt+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.18f,.18f)
@@ -94,7 +94,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=300) {
      if(crossedX||crossedY) boundaryExitReplacements++ else ageReplacements++
     }
    }
-   else moved+=p.copy(x=nx,y=ny,vx=vx*(if(storedEnergy>.02f).96f else .94f),vy=vy*(if(storedEnergy>.02f).96f else .94f),energy=(p.energy+drive*.012f*dt).coerceAtMost(1.5f),age=p.age+dt)
+   else moved+=p.copy(x=nx,y=ny,vx=vx*(if(storedEnergy>.02f).90f else .88f),vy=vy*(if(storedEnergy>.02f).90f else .88f),energy=(p.energy+drive*.012f*dt).coerceAtMost(1.5f),age=p.age+dt)
   }
   var entered=replaced
   // Do not inject unrelated random particles at every step. New matter enters only as a replacement for an exiting particle; local refresh happens beside the particle being renewed.
@@ -123,7 +123,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=300) {
   // Exploratory spring-potential bookkeeping (not chemical bond energy).
   // A stretched spring stores 1/2*k*(r-r0)^2; deleting it removes that
   // stored potential from the active-link ledger. New links start at r0.
-  val springK=6.5f
+  val springK=14.0f
   var brokenSpringPotential=0f
   for(link in links){
    if(key(link.a,link.b) !in retainedOldKeys){
@@ -151,7 +151,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=300) {
     val a=particles[i];val b=particles[j];val k=key(a.id,b.id)
     if(k in linked||k in previousLinkKeys)continue
     val dx=a.x-b.x;val dy=a.y-b.y;val distanceSquared=dx*dx+dy*dy
-    if(distanceSquared<.014f*.014f){
+    if(distanceSquared<.020f*.020f){
      val distance=kotlin.math.sqrt(distanceSquared)
      linkCandidates+=OpenLink(a.id,b.id,distance) to distance
     }
