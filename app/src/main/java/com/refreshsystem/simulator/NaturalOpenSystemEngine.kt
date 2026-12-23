@@ -148,43 +148,40 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
   val formedNow=mutableListOf<OpenLink>()
   var newThisStep=0
   var eligibleCandidatesThisStep=0
-  // One coordinated refresh transaction: all particle positions above were
-  // calculated from the same old snapshot. In this same cycle, broken links
-  // are paired with eligible new links wherever nearby, previously unlinked
-  // particles allow it. No distant or artificial link is forced into existence.
-  val linkCandidates=mutableListOf<Pair<OpenLink,Float>>()
-  if(brokenThisStep>0){
-   for(i in particles.indices)for(j in i+1 until particles.size){
-    val a=particles[i];val b=particles[j];val k=key(a.id,b.id)
-    if(k in linked||k in previousLinkKeys)continue
-    val dx=a.x-b.x;val dy=a.y-b.y;val distanceSquared=dx*dx+dy*dy
-    if(distanceSquared<.050f*.050f){
-     val distance=kotlin.math.sqrt(distanceSquared)
-     linkCandidates+=OpenLink(a.id,b.id,distance) to distance
-    }
-   }
-   linkCandidates.sortBy{it.second}
-   eligibleCandidatesThisStep=linkCandidates.size
-   // Repair only local gaps, preferring the nearest available pairs.
-   // Limit each particle to two neighbours so the original chain-like
-   // organization is not replaced by an artificial dense mesh.
-   val degree=mutableMapOf<Long,Int>()
-   next.forEach { link ->
-    degree[link.a]=(degree[link.a]?:0)+1
-    degree[link.b]=(degree[link.b]?:0)+1
-   }
-   val renewalLimit=minOf(brokenThisStep,linkCandidates.size)
-   for(candidate in linkCandidates){
-    if(newThisStep>=renewalLimit) break
-    val freshLink=candidate.first
-    if((degree[freshLink.a]?:0)>=2 || (degree[freshLink.b]?:0)>=2) continue
-    next+=freshLink
-    formedNow+=freshLink
-    linked+=key(freshLink.a,freshLink.b)
-    degree[freshLink.a]=(degree[freshLink.a]?:0)+1
-    degree[freshLink.b]=(degree[freshLink.b]?:0)+1
-    newThisStep++
-   }
+  // Immediate neighbour renewal: every broken relation is handled in this
+  // same simulation transaction, not queued for a later refresh cycle.
+  // A surviving endpoint first seeks its nearest currently-unlinked neighbour.
+  // For a stretched/broken bond where both endpoints survive, both endpoints
+  // may seek a new local neighbour. This is a topology update, not a chemical
+  // bond model; distance and degree limits are experimental assumptions.
+  val degree=mutableMapOf<Long,Int>()
+  next.forEach { link ->
+   degree[link.a]=(degree[link.a]?:0)+1
+   degree[link.b]=(degree[link.b]?:0)+1
+  }
+  val liveById=particles.associateBy{it.id}
+  val brokenRelations=links.filter{key(it.a,it.b) !in retainedOldKeys}
+  val repairEndpoints=brokenRelations.flatMap{listOf(it.a,it.b)}.distinct()
+   .filter{it in liveById}.sorted()
+  val availableCandidates=mutableListOf<Pair<Long,OpenLink>>()
+  for(endpointId in repairEndpoints){
+   val origin=liveById[endpointId]?:continue
+   particles.asSequence()
+    .filter{it.id!=endpointId&&key(endpointId,it.id) !in linked&&key(endpointId,it.id) !in previousLinkKeys}
+    .map{candidate->candidate to kotlin.math.sqrt((candidate.x-origin.x)*(candidate.x-origin.x)+(candidate.y-origin.y)*(candidate.y-origin.y))}
+    .filter{it.second<=.050f}
+    .sortedBy{it.second}
+    .firstOrNull()?.let{(candidate,distance)->availableCandidates+=endpointId to OpenLink(endpointId,candidate.id,distance)}
+  }
+  eligibleCandidatesThisStep=availableCandidates.size
+  for((endpointId,freshLink) in availableCandidates){
+   if((degree[endpointId]?:0)>=2||(degree[freshLink.b]?:0)>=2)continue
+   next+=freshLink
+   formedNow+=freshLink
+   linked+=key(freshLink.a,freshLink.b)
+   degree[freshLink.a]=(degree[freshLink.a]?:0)+1
+   degree[freshLink.b]=(degree[freshLink.b]?:0)+1
+   newThisStep++
   }
   totalBrokenLinks+=brokenThisStep;totalNewLinks+=newThisStep;lastNewLinks=formedNow
   links.clear();links.addAll(next);val loss=minOf(storedEnergy,energyIn*.45f+particles.size*dt*.0012f);storedEnergy=(storedEnergy-loss).coerceAtLeast(0f)
