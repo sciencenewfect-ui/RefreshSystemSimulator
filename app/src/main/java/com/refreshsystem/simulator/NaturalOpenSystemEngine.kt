@@ -67,14 +67,10 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
    val force=localForces[p.id]?: (0f to 0f);val bondForce=linkForces[p.id]?: (0f to 0f)
    val vx=(p.vx+(force.first+bondForce.first)*dt+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.18f,.18f)
    val vy=(p.vy+(force.second+bondForce.second)*dt+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.18f,.18f)
-   // Fast, non-wave local vibration: every particle receives its own
-   // refresh-driven microscopic impulse in this same system transaction.
-   // Higher whole-system refresh speed means more frequent and stronger updates.
-   val vibrationStep=.018f*kotlin.math.sqrt((refreshRate*dt).coerceAtLeast(0f))
-   val vibrationX=(random.nextFloat()-.5f)*vibrationStep
-   val vibrationY=(random.nextFloat()-.5f)*vibrationStep
-   val nx=p.x+(vx+driftX)*dt+vibrationX
-   val ny=p.y+(vy+driftY)*dt+vibrationY
+   // No independent vibration force: motion must emerge from the shared
+   // refresh transaction, existing interactions and changing links.
+   val nx=p.x+(vx+driftX)*dt
+   val ny=p.y+(vy+driftY)*dt
    val refreshAngle=random.nextFloat()*6.2831855f
    val refreshDistance=(.012f*refreshRate*dt)*(0.5f+random.nextFloat())
    val refreshX=kotlin.math.cos(refreshAngle)*refreshDistance
@@ -83,7 +79,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
    val refreshedY=(ny+refreshY).coerceIn(-.98f,.98f)
    if(kotlin.math.abs(nx)>1.02f||kotlin.math.abs(ny)>1.02f){
     exited++
-    if(sourcesOn&&refreshEnabled&&moved.size<capacity){
+    if(sourcesOn&&refreshEnabled){
      val crossedX=kotlin.math.abs(nx)>1.02f
      val crossedY=kotlin.math.abs(ny)>1.02f
      if(crossedX||crossedY){
@@ -198,7 +194,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
   }
   val liveById=particles.associateBy{it.id}
   val brokenRelations=links.filter{key(it.a,it.b) !in retainedOldKeys}
-  val repairEndpoints=brokenRelations.flatMap{listOf(it.a,it.b)}.distinct()
+  val repairEndpoints=(brokenRelations.flatMap{listOf(it.a,it.b)}+admitted.map{it.id}).distinct()
    .filter{it in liveById}.sorted()
   val availableCandidates=mutableListOf<Pair<Long,OpenLink>>()
   for(endpointId in repairEndpoints){
