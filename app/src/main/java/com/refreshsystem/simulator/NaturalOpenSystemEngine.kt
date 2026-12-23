@@ -106,29 +106,22 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
      }
      val departing=candidates.minByOrNull{it.second}?.first
      if(departing!=null){
-      // Store the outgoing constituent just inside the square's reserve zone.
-      val angle=random.nextFloat()*6.2831855f
-      val reserveX=(kotlin.math.cos(angle)*.91f).coerceIn(-.94f,.94f)
-      val reserveY=(kotlin.math.sin(angle)*.91f).coerceIn(-.94f,.94f)
+      // The outgoing constituent visibly travels away from the pattern.
+      // There is no wall, square boundary, or stationary outside reservoir.
+      val center=centroid(moved)?: (0f to 0f)
+      val dx=departing.x-center.first;val dy=departing.y-center.second
+      val length=kotlin.math.sqrt(dx*dx+dy*dy).coerceAtLeast(.0001f)
+      val outX=dx/length;val outY=dy/length
       moved.removeAll{it.id==departing.id}
-      val outgoing=departing.copy(x=reserveX,y=reserveY,vx=kotlin.math.cos(angle)*.10f,vy=kotlin.math.sin(angle)*.10f,age=0f)
+      val outgoing=departing.copy(x=departing.x+outX*.10f,y=departing.y+outY*.10f,
+       vx=outX*.32f,vy=outY*.32f,age=0f)
       lastOutgoingParticles=listOf(outgoing)
-      boundaryReservoir.add(outgoing)
       exited=1
 
-      // Consume stored matter first. If the reserve is empty, admit fresh matter
-      // from beyond the square. Both routes enter at the newly vacated local site.
-      val reserveCandidate=boundaryReservoir.minByOrNull{q->
-       val dx=q.x-departing.x;val dy=q.y-departing.y;dx*dx+dy*dy
-      }
-      val incomingMatter=if(reserveCandidate!=null){
-       boundaryReservoir.removeAll{it.id==reserveCandidate.id}
-       reserveCandidate.energy
-      }else{
-       0.4f
-      }
-      val incoming=particle(departing.x,departing.y,incomingMatter).copy(
-       vx=departing.vx,vy=departing.vy,age=0f
+      // Fresh matter enters from outside along a transient path and joins the
+      // vacated local neighbourhood. The source particle is never parked outside.
+      val incoming=particle(departing.x,departing.y,.4f).copy(
+       vx=-outX*.32f,vy=-outY*.32f,age=0f
       )
       moved+=incoming
       replacementIds[departing.id]=incoming.id
