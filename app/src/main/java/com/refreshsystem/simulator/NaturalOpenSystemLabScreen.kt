@@ -122,11 +122,9 @@ private fun visibleFrameMotion(current:OpenSnapshot,previous:OpenSnapshot):Pair<
   state.outgoingParticlesThisStep.forEach{p->drawCircle(Color(0xFFFF5252),7.dp.toPx(),point(p.x,p.y),style=Stroke(2.dp.toPx()))}; state.brokenLinksVisualThisStep.forEach{l->drawLine(Color(0xFFFF5252).copy(alpha=.95f),point(l.ax,l.ay),point(l.bx,l.by),2.dp.toPx(),pathEffect=androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(7f,5f)))}
   state.newLinksThisStep.forEach{link->val a=pts[link.a];val b=pts[link.b];if(a!=null&&b!=null){drawLine(Color(0xFFFF9F43),a,b,2.2.dp.toPx())}}
   state.particles.forEach{p->
-   val old=previous.particles.firstOrNull{it.id==p.id}
-   val isNew=old==null
-   val c=if(isNew)Color(0xFFB69CFF) else NAccent
-   drawCircle(c,5.2.dp.toPx(),pts[p.id]!!)
-   drawCircle(Color(0xFF071525).copy(alpha=.55f),1.4.dp.toPx(),pts[p.id]!!)
+   val point=pts[p.id]?:return@forEach
+   drawCircle(NAccent,5.2.dp.toPx(),point)
+   drawCircle(Color(0xFF071525).copy(alpha=.55f),1.4.dp.toPx(),point)
   }
   // Fixed observation-place marker; it never attracts or recentres the system.
   val center=point(0f,0f)
