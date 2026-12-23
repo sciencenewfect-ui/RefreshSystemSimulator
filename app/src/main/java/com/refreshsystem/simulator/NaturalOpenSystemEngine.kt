@@ -193,11 +193,14 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
    encounter?.let{p.copy(x=it.second,y=it.third)}
   }
   val admittedIds=admitted.map{it.id}.toSet()
-  lastIncomingParticles=advancedIncoming.filter{it.age<8f&&kotlin.math.abs(it.x)<=1.28f&&kotlin.math.abs(it.y)<=1.28f&&it.id !in admittedIds}
+  // Keep an incoming particle visible while it completes its outside-to-inside
+  // journey. A slow approach must not silently delete the particle before it
+  // reaches the live structure and can form real neighbour links.
+  lastIncomingParticles=advancedIncoming.filter{it.age<30f&&kotlin.math.abs(it.x)<=1.28f&&kotlin.math.abs(it.y)<=1.28f&&it.id !in admittedIds}
   moved+=admitted
   entered=admitted.size
   lastOutgoingParticles=lastOutgoingParticles.map{p->p.copy(x=p.x+p.vx*dt,y=p.y+p.vy*dt,age=p.age+dt)}
-   .filter{it.age<3.0f&&kotlin.math.abs(it.x)<=1.28f&&kotlin.math.abs(it.y)<=1.28f}
+   .filter{it.age<6.0f&&kotlin.math.abs(it.x)<=1.28f&&kotlin.math.abs(it.y)<=1.28f}
   particles.clear();particles.addAll(moved)
   // Refresh से बदले गए कण पुराने संबंध को विरासत में नहीं लेते।
   // पुराने ID मौजूद हों और दूरी सीमा में हो, तभी पुराना संबंध जारी रहता है।
