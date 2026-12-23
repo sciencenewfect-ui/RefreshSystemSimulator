@@ -23,7 +23,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
   val frameDt=rawDt.coerceIn(0f,.016f); val dt=(frameDt*refreshSpeedMultiplier).coerceIn(0f,.06f); if(dt<=0f)return snapshot(); seconds+=dt
   // Speed control scales the time of the complete coupled simulation transaction.
   // Keep the refresh impulse coefficient fixed so it is not multiplied twice.
-  val refreshRate=if(refreshEnabled)3.2f else 0f; val oldParticles=particles.toList(); lastIncomingParticles=emptyList(); val oldOccupiedCells=occupiedCells(oldParticles); val oldOccupiedRegionCenter=occupiedCellCenter(oldOccupiedCells); val oldSystemCenter=centroid(particles); val oldLargest=largest(particles.map{it.id},links); val oldPatternCells=normalizedPatternCells(oldParticles); val oldCenter=centroid(particles.filter{it.id in oldLargest}); val energyIn=if(sourcesOn)2.4f*dt else 0f; storedEnergy+=energyIn
+  val refreshRate=if(refreshEnabled)18f else 0f; val oldParticles=particles.toList(); lastIncomingParticles=emptyList(); val oldOccupiedCells=occupiedCells(oldParticles); val oldOccupiedRegionCenter=occupiedCellCenter(oldOccupiedCells); val oldSystemCenter=centroid(particles); val oldLargest=largest(particles.map{it.id},links); val oldPatternCells=normalizedPatternCells(oldParticles); val oldCenter=centroid(particles.filter{it.id in oldLargest}); val energyIn=if(sourcesOn)2.4f*dt else 0f; storedEnergy+=energyIn
   val replacementIds=mutableMapOf<Long,Long>(); val moved=mutableListOf<OpenParticle>(); var entered=0; var exited=0; var replaced=0; var refreshed=0; var boundaryReplacements=0; var boundaryExitReplacements=0; var ageReplacements=0; var refreshShiftTotal=0f; var refreshShiftXTotal=0f; var refreshShiftYTotal=0f
   // Existing links also exert a local spring-like restoring force. Each link keeps
   // the distance at which it formed; this is not a global anchor or W-shape lock.
@@ -64,6 +64,13 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
    }
    p.id to (fx to fy)
   }
+  // A refresh impulse acts on the whole connected system coherently.
+  // Shared translation and a small rotation create visible collective response
+  // without independently scattering every constituent.
+  val systemCenterForRefresh=centroid(particles)?: (0f to 0f)
+  val sharedRefreshX=(random.nextFloat()-.5f)*.012f*refreshRate*dt
+  val sharedRefreshY=(random.nextFloat()-.5f)*.012f*refreshRate*dt
+  val sharedRotation=(random.nextFloat()-.5f)*.045f*refreshRate*dt
   particles.forEachIndexed{particleIndex,p->
    val drive=(storedEnergy/90f).coerceIn(0f,1.2f); val jitter=if(storedEnergy>.05f).006f else .003f
    val force=localForces[p.id]?: (0f to 0f);val bondForce=linkForces[p.id]?: (0f to 0f)
@@ -73,13 +80,15 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
    // refresh transaction, existing interactions and changing links.
    val nx=p.x+(vx+driftX)*dt
    val ny=p.y+(vy+driftY)*dt
-   val refreshAngle=random.nextFloat()*6.2831855f
-   val refreshDistance=(.12f*refreshRate*dt)*(0.5f+random.nextFloat())
-   val refreshX=kotlin.math.cos(refreshAngle)*refreshDistance
-   val refreshY=kotlin.math.sin(refreshAngle)*refreshDistance
-   // Open space: there is no enclosing wall or coordinate clamp.
-   val refreshedX=nx+refreshX
-   val refreshedY=ny+refreshY
+   val relX=nx-systemCenterForRefresh.first
+   val relY=ny-systemCenterForRefresh.second
+   val rotatedX=relX*kotlin.math.cos(sharedRotation)-relY*kotlin.math.sin(sharedRotation)
+   val rotatedY=relX*kotlin.math.sin(sharedRotation)+relY*kotlin.math.cos(sharedRotation)
+   // Every constituent receives the same translation and rotation during refresh.
+   val refreshX=sharedRefreshX
+   val refreshY=sharedRefreshY
+   val refreshedX=systemCenterForRefresh.first+rotatedX+sharedRefreshX
+   val refreshedY=systemCenterForRefresh.second+rotatedY+sharedRefreshY
    // Keep particles inside the observation domain during ordinary motion.
    // A particle is counted as an exit only at the shared Exchange boundary,
    // where one outgoing particle and one incoming particle are committed
