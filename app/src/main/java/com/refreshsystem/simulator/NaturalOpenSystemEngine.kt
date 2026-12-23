@@ -238,6 +238,8 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
   val brokenRelations=links.filter{key(it.a,it.b) !in retainedOldKeys}
   val repairEndpoints=(brokenRelations.flatMap{listOf(it.a,it.b)}+lastIncomingParticles.map{it.id}).distinct()
    .filter{it in liveById}.sorted()
+  // Build all locally valid repair options so iteration order does not
+  // make an endpoint lose its only chance when its nearest candidate is taken.
   val availableCandidates=mutableListOf<Pair<Long,OpenLink>>()
   for(endpointId in repairEndpoints){
    val origin=liveById[endpointId]?:continue
@@ -245,19 +247,20 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
     .filter{it.id!=endpointId&&key(endpointId,it.id) !in linked&&key(endpointId,it.id) !in previousLinkKeys}
     .map{candidate->candidate to kotlin.math.sqrt((candidate.x-origin.x)*(candidate.x-origin.x)+(candidate.y-origin.y)*(candidate.y-origin.y))}
     .filter{it.second<=.085f}
-    .sortedBy{it.second}
-    .firstOrNull()?.let{(candidate,distance)->availableCandidates+=endpointId to OpenLink(endpointId,candidate.id,distance)}
+    .forEach{(candidate,distance)->availableCandidates+=endpointId to OpenLink(endpointId,candidate.id,distance)}
   }
   eligibleCandidatesThisStep=availableCandidates.size
-  // Permit limited local redundancy: a particle may have up to four
-  // neighbours, but links are still formed only when a broken endpoint finds
-  // an actually nearby, unlinked particle. No target shape or fixed degree.
+  // Prefer shorter local links globally; update degrees after each accepted
+  // link. No target shape or forced network is introduced.
   val maxLocalConnections=4
-  for((endpointId,freshLink) in availableCandidates){
+  val orderedRepairOptions=availableCandidates.sortedBy{it.second.restLength}
+  for((endpointId,freshLink) in orderedRepairOptions){
+   val linkKey=key(freshLink.a,freshLink.b)
+   if(linkKey in linked)continue
    if((degree[endpointId]?:0)>=maxLocalConnections||(degree[freshLink.b]?:0)>=maxLocalConnections)continue
    next+=freshLink
    formedNow+=freshLink
-   linked+=key(freshLink.a,freshLink.b)
+   linked+=linkKey
    degree[freshLink.a]=(degree[freshLink.a]?:0)+1
    degree[freshLink.b]=(degree[freshLink.b]?:0)+1
    newThisStep++
