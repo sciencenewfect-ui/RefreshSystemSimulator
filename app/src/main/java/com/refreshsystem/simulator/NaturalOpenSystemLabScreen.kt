@@ -85,12 +85,12 @@ private fun visibleFrameMotion(current:OpenSnapshot,previous:OpenSnapshot):Pair<
  Canvas(Modifier.fillMaxWidth().height(300.dp).background(Color(0xFF0B1B2D),RoundedCornerShape(12.dp))){
   val m=18.dp.toPx();val left=m;val top=m;val w=size.width-2*m;val h=size.height-2*m
   drawRect(NAccent.copy(alpha=.48f),Offset(left,top),Size(w,h),style=Stroke(1.5.dp.toPx()))
-  val pts=state.particles.associate{it.id to Offset(left+(it.x+1f)*.5f*w,top+(it.y+1f)*.5f*h)}
+  val pts=state.particles.associate{it.id to Offset(left+(it.x+1.25f)/2.5f*w,top+(it.y+1.25f)/2.5f*h)}
   state.links.forEach{l->val a=pts[l.a];val b=pts[l.b];if(a!=null&&b!=null){drawLine(NAccent.copy(alpha=.32f),a,b,1.dp.toPx())}}
    // Short visual displacement traces compare persistent particle IDs across displayed frames; no particle motion is fabricated or amplified.
-   val oldPts=previous.particles.associate{it.id to Offset(left+(it.x+1f)*.5f*w,top+(it.y+1f)*.5f*h)}
+   val oldPts=previous.particles.associate{it.id to Offset(left+(it.x+1.25f)/2.5f*w,top+(it.y+1.25f)/2.5f*h)}
    state.particles.forEach{p->val now=pts[p.id]?:return@forEach;val before=oldPts[p.id]?:return@forEach;if((now-before).getDistance()>.15f)drawLine(Color(0xFFFFC66D).copy(alpha=.95f),before,now,2.2.dp.toPx())}
-  state.outgoingParticlesThisStep.forEach{p->val from=Offset(left+(p.x+1f)*.5f*w,top+(p.y+1f)*.5f*h);val to=Offset(left+(p.x+p.vx*.18f+1f)*.5f*w,top+(p.y+p.vy*.18f+1f)*.5f*h);drawLine(Color(0xFFFF5252),from,to,2.dp.toPx());drawCircle(Color(0xFFFF5252),4.dp.toPx(),to)}; state.brokenLinksVisualThisStep.forEach{l->drawLine(Color(0xFFFF5252).copy(alpha=.95f),Offset(left+(l.ax+1f)*.5f*w,top+(l.ay+1f)*.5f*h),Offset(left+(l.bx+1f)*.5f*w,top+(l.by+1f)*.5f*h),2.dp.toPx(),pathEffect=androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(7f,5f)))}
+  state.outgoingParticlesThisStep.forEach{p->val point=Offset(left+(p.x+1.25f)/2.5f*w,top+(p.y+1.25f)/2.5f*h);drawCircle(Color(0xFFFF5252),4.dp.toPx(),point)}; state.brokenLinksVisualThisStep.forEach{l->drawLine(Color(0xFFFF5252).copy(alpha=.95f),Offset(left+(l.ax+1f)*.5f*w,top+(l.ay+1f)*.5f*h),Offset(left+(l.bx+1f)*.5f*w,top+(l.by+1f)*.5f*h),2.dp.toPx(),pathEffect=androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(7f,5f)))}
   state.newLinksThisStep.forEach{l->val a=pts[l.a];val b=pts[l.b];if(a!=null&&b!=null){drawLine(Color(0xFFFF9F43),a,b,2.2.dp.toPx())}}
   state.particles.forEach{p->val point=pts[p.id]?:return@forEach;val prior=previous.particles.firstOrNull{it.id==p.id}
    val isNew=prior==null
@@ -112,14 +112,15 @@ private fun visibleFrameMotion(current:OpenSnapshot,previous:OpenSnapshot):Pair<
   }
   reference.forEach{drawCircle(Color.White.copy(alpha=.32f),3.dp.toPx(),point(it.first,it.second))}
   // Show every current particle, not only the largest connected group, so separated line segments/fragments remain visible.
-  val pts=state.particles.associate{it.id to point(it.x,it.y)}
+  fun outsidePoint(x:Float,y:Float)=Offset(pad+(x+1.25f)/2.5f*w,pad+(1.25f-y)/2.5f*h)
+  val pts=state.particles.associate{it.id to outsidePoint(it.x,it.y)}
   state.links.forEach{link->
    val a=pts[link.a];val b=pts[link.b]
    if(a!=null&&b!=null){
     drawLine(NAccent.copy(alpha=.24f),a,b,.8.dp.toPx())
    }
   }
-  state.outgoingParticlesThisStep.forEach{p->val from=point(p.x,p.y);val to=point(p.x+p.vx*.18f,p.y+p.vy*.18f);drawLine(Color(0xFFFF5252),from,to,2.dp.toPx());drawCircle(Color(0xFFFF5252),4.dp.toPx(),to)}; state.brokenLinksVisualThisStep.forEach{l->drawLine(Color(0xFFFF5252).copy(alpha=.95f),point(l.ax,l.ay),point(l.bx,l.by),2.dp.toPx(),pathEffect=androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(7f,5f)))}
+  state.outgoingParticlesThisStep.forEach{p->drawCircle(Color(0xFFFF5252),4.dp.toPx(),outsidePoint(p.x,p.y))}; state.brokenLinksVisualThisStep.forEach{l->drawLine(Color(0xFFFF5252).copy(alpha=.95f),point(l.ax,l.ay),point(l.bx,l.by),2.dp.toPx(),pathEffect=androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(7f,5f)))}
   state.newLinksThisStep.forEach{link->val a=pts[link.a];val b=pts[link.b];if(a!=null&&b!=null){drawLine(Color(0xFFFF9F43),a,b,2.2.dp.toPx())}}
   state.particles.forEach{p->
    val point=pts[p.id]?:return@forEach
