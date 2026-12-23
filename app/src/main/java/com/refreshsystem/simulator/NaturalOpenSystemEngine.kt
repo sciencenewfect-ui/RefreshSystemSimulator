@@ -66,7 +66,13 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
    val force=localForces[p.id]?: (0f to 0f);val bondForce=linkForces[p.id]?: (0f to 0f)
    val vx=(p.vx+(force.first+bondForce.first)*dt+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.18f,.18f)
    val vy=(p.vy+(force.second+bondForce.second)*dt+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.18f,.18f)
-   val nx=p.x+(vx+driftX)*dt; val ny=p.y+(vy+driftY)*dt
+   // Continuous micro-vibration: every particle oscillates on every engine
+   // step; phase differs by particle, so the network is not translated as one rigid body.
+   val vibrationPhase=seconds*2f*3.14159265f*18f+p.id.toFloat()*.73f
+   val vibrationX=.008f*kotlin.math.sin(vibrationPhase)
+   val vibrationY=.008f*kotlin.math.cos(vibrationPhase*1.07f)
+   val nx=p.x+(vx+driftX)*dt+vibrationX
+   val ny=p.y+(vy+driftY)*dt+vibrationY
    val refreshAngle=if(globalRefresh)random.nextFloat()*6.2831855f else 0f
    val refreshDistance=if(globalRefresh).0015f+random.nextFloat()*.0015f else 0f
    val refreshX=kotlin.math.cos(refreshAngle)*refreshDistance
