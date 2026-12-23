@@ -127,10 +127,23 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
   // One global refresh event updates every particle in the same transaction. A small stochastic subset is renewed locally; boundary and age exits remain separate matter-flow events.
   // Advance transit objects independently. Incoming matter joins the system
   // only after physically crossing the boundary; until then it remains purple outside.
-  val advancedIncoming=lastIncomingParticles.map{p->p.copy(x=p.x+p.vx*dt,y=p.y+p.vy*dt,age=p.age+dt)}
-  // Admit only after crossing the actual system boundary, not merely entering
-  // the outer drawing margin. Keep transit particles visible until then.
-  val admitted=advancedIncoming.filter{ kotlin.math.abs(it.x)<=1.0f&&kotlin.math.abs(it.y)<=1.0f }
+  val advancedIncoming=lastIncomingParticles.map{p->
+   // Incoming matter keeps its visible identity after crossing the boundary.
+   // Its path is guided by the nearest live particle, so it can reach the
+   // structure instead of being admitted and stranded along the outer edge.
+   val target=particles.minByOrNull{q->(q.x-p.x)*(q.x-p.x)+(q.y-p.y)*(q.y-p.y)}
+   if(target==null)p.copy(x=p.x+p.vx*dt,y=p.y+p.vy*dt,age=p.age+dt)
+   else{
+    val dx=target.x-p.x;val dy=target.y-p.y;val d=kotlin.math.sqrt(dx*dx+dy*dy).coerceAtLeast(.0001f)
+    val travelSpeed=(.85f*refreshSpeedMultiplier).coerceIn(.35f,2.8f)
+    val vx=(p.vx*.25f+dx/d*travelSpeed*.75f).coerceIn(-2.8f,2.8f)
+    val vy=(p.vy*.25f+dy/d*travelSpeed*.75f).coerceIn(-2.8f,2.8f)
+    p.copy(x=p.x+vx*dt,y=p.y+vy*dt,vx=vx,vy=vy,age=p.age+dt)
+   }
+  }
+  // Admission happens at a real encounter with an existing particle inside
+  // the boundary; merely crossing the box edge does not end the purple transit.
+  val admitted=advancedIncoming.filter{p->kotlin.math.abs(p.x)<=1.0f&&kotlin.math.abs(p.y)<=1.0f&&particles.any{q->val dx=q.x-p.x;val dy=q.y-p.y;dx*dx+dy*dy<=.055f*.055f}}
   lastIncomingParticles=advancedIncoming.filter{it.age<8f&&kotlin.math.abs(it.x)<=1.28f&&kotlin.math.abs(it.y)<=1.28f&&it !in admitted}
   moved+=admitted
   entered=admitted.size
