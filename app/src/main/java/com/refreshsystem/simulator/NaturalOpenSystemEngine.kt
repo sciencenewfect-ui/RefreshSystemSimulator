@@ -77,10 +77,9 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
    val refreshDistance=(.12f*refreshRate*dt)*(0.5f+random.nextFloat())
    val refreshX=kotlin.math.cos(refreshAngle)*refreshDistance
    val refreshY=kotlin.math.sin(refreshAngle)*refreshDistance
-   // Do not pin particles to the inner observation edge. Let them move through
-   // the boundary band; the separate outer crossing test decides true outflow.
-   val refreshedX=(nx+refreshX).coerceIn(-1.02f,1.02f)
-   val refreshedY=(ny+refreshY).coerceIn(-1.02f,1.02f)
+   // Open space: there is no enclosing wall or coordinate clamp.
+   val refreshedX=nx+refreshX
+   val refreshedY=ny+refreshY
    // Keep particles inside the observation domain during ordinary motion.
    // A particle is counted as an exit only at the shared Exchange boundary,
    // where one outgoing particle and one incoming particle are committed
@@ -151,7 +150,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
      val towardX=nearest?.let{it.x-x}?:0f
      val towardY=nearest?.let{it.y-y}?:0f
      val towardLength=kotlin.math.sqrt(towardX*towardX+towardY*towardY).coerceAtLeast(.0001f)
-     val incoming=particle(x.coerceIn(-.995f,.995f),y.coerceIn(-.995f,.995f),.4f)
+     val incoming=particle(x,y,.4f)
       .copy(vx=towardX/towardLength*.12f+(random.nextFloat()-.5f)*.025f,vy=towardY/towardLength*.12f+(random.nextFloat()-.5f)*.025f,age=0f)
      moved+=incoming
      lastIncomingParticles=(lastIncomingParticles+incoming).takeLast(96)
@@ -174,7 +173,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
   // events in this transaction and are not inferred from the marker lists.
   lastIncomingParticles=lastIncomingParticles.filter{p->moved.any{it.id==p.id}}
   lastOutgoingParticles=lastOutgoingParticles.map{p->p.copy(x=p.x+p.vx*dt,y=p.y+p.vy*dt,age=p.age+dt)}
-   .filter{it.age<.45f&&kotlin.math.abs(it.x)<=1.28f&&kotlin.math.abs(it.y)<=1.28f}
+   .filter{it.age<.45f}
   particles.clear();particles.addAll(moved)
   // Refresh से बदले गए कण पुराने संबंध को विरासत में नहीं लेते।
   // पुराने ID मौजूद हों और दूरी सीमा में हो, तभी पुराना संबंध जारी रहता है।
