@@ -93,22 +93,18 @@ private fun visibleFrameMotion(current:OpenSnapshot,previous:OpenSnapshot):Pair<
 @Composable private fun NaturalCanvas(state:OpenSnapshot,previous:OpenSnapshot){
  Canvas(Modifier.fillMaxWidth().height(300.dp).background(Color(0xFF0B1B2D),RoundedCornerShape(12.dp))){
   val m=18.dp.toPx();val left=m;val top=m;val w=size.width-2*m;val h=size.height-2*m
-  // No enclosing boundary: fit the camera to the particles currently in view.
-  val visible=state.particles+state.incomingParticles+state.outgoingParticles
-  val minX=(visible.minOfOrNull{it.x}?:-1f)-.18f
-  val maxX=(visible.maxOfOrNull{it.x}?:1f)+.18f
-  val minY=(visible.minOfOrNull{it.y}?:-1f)-.18f
-  val maxY=(visible.maxOfOrNull{it.y}?:1f)+.18f
-  val spanX=(maxX-minX).coerceAtLeast(.5f);val spanY=(maxY-minY).coerceAtLeast(.5f)
-  val scale=minOf(w/spanX,h/spanY)
-  val centerX=(minX+maxX)*.5f;val centerY=(minY+maxY)*.5f
-  fun mapPoint(x:Float,y:Float)=Offset(left+w*.5f+(x-centerX)*scale,top+h*.5f-(y-centerY)*scale)
+  // The square is a reservoir/observation boundary, not a wall or force.
+  val scale=minOf(w/2.5f,h/2.5f)
+  val centerX=0f;val centerY=0f
+  fun mapPoint(x:Float,y:Float)=Offset(left+w*.5f+x*scale,top+h*.5f-y*scale)
+  drawRect(NAccent.copy(alpha=.55f),Offset(left+w*.5f-.5f*scale,top+h*.5f-.5f*scale),Size(scale,scale),style=Stroke(1.5.dp.toPx()))
+  state.boundaryReservoirParticles.forEach{p->drawCircle(Color(0xFFB69CFF).copy(alpha=.8f),4.dp.toPx(),mapPoint(p.x,p.y))}
   val pts=state.particles.associate{it.id to mapPoint(it.x,it.y)}
   state.links.forEach{l->val a=pts[l.a];val b=pts[l.b];if(a!=null&&b!=null){drawLine(NAccent.copy(alpha=.32f),a,b,1.dp.toPx())}}
    // Short visual displacement traces compare persistent particle IDs across displayed frames; no particle motion is fabricated or amplified.
-   val oldPts=previous.particles.associate{it.id to Offset(left+(it.x+1.25f)/2.5f*w,top+(it.y+1.25f)/2.5f*h)}
+   val oldPts=previous.particles.associate{it.id to mapPoint(it.x,it.y)}
    state.particles.forEach{p->val now=pts[p.id]?:return@forEach;val before=oldPts[p.id]?:return@forEach;if((now-before).getDistance()>.15f)drawLine(Color(0xFFFFC66D).copy(alpha=.95f),before,now,2.2.dp.toPx())}
-  state.outgoingParticlesThisStep.forEach{p->val point=mapPoint(p.x,p.y);val tail=Offset(left+(p.x-p.vx*.12f+1.25f)/2.5f*w,top+(p.y-p.vy*.12f+1.25f)/2.5f*h);drawLine(Color(0xFFFF5252).copy(alpha=.8f),tail,point,2.dp.toPx());drawCircle(Color(0xFFFF5252),4.dp.toPx(),point)}; state.incomingParticlesThisStep.forEach{p->val point=mapPoint(p.x,p.y);val tail=Offset(left+(p.x-p.vx*.12f+1.25f)/2.5f*w,top+(p.y-p.vy*.12f+1.25f)/2.5f*h);drawLine(Color(0xFFB69CFF).copy(alpha=.85f),tail,point,2.dp.toPx());drawCircle(Color(0xFFB69CFF),4.5.dp.toPx(),point)}; state.brokenLinksVisualThisStep.forEach{l->drawLine(Color(0xFFFF5252).copy(alpha=.95f),Offset(left+(l.ax+1f)*.5f*w,top+(l.ay+1f)*.5f*h),Offset(left+(l.bx+1f)*.5f*w,top+(l.by+1f)*.5f*h),2.dp.toPx(),pathEffect=androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(7f,5f)))}
+  state.outgoingParticlesThisStep.forEach{p->val point=mapPoint(p.x,p.y);val tail=mapPoint(p.x-p.vx*.12f,p.y-p.vy*.12f);drawLine(Color(0xFFFF5252).copy(alpha=.8f),tail,point,2.dp.toPx());drawCircle(Color(0xFFFF5252),4.dp.toPx(),point)}; state.incomingParticlesThisStep.forEach{p->val point=mapPoint(p.x,p.y);val tail=Offset(left+(p.x-p.vx*.12f+1.25f)/2.5f*w,top+(p.y-p.vy*.12f+1.25f)/2.5f*h);drawLine(Color(0xFFB69CFF).copy(alpha=.85f),tail,point,2.dp.toPx());drawCircle(Color(0xFFB69CFF),4.5.dp.toPx(),point)}; state.brokenLinksVisualThisStep.forEach{l->drawLine(Color(0xFFFF5252).copy(alpha=.95f),mapPoint(l.ax,l.ay),mapPoint(l.bx,l.by),2.dp.toPx(),pathEffect=androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(7f,5f)))}
   state.newLinksThisStep.forEach{l->val a=pts[l.a];val b=pts[l.b];if(a!=null&&b!=null){drawLine(Color(0xFFFF9F43),a,b,2.2.dp.toPx())}}
   state.particles.forEach{p->val point=pts[p.id]?:return@forEach;val prior=previous.particles.firstOrNull{it.id==p.id}
    val isNew=prior==null||p.age<1.2f
