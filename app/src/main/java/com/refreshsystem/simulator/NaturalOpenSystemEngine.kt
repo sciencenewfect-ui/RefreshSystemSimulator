@@ -23,7 +23,17 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
   val frameDt=rawDt.coerceIn(0f,.016f); val dt=(frameDt*refreshSpeedMultiplier).coerceIn(0f,.06f); if(dt<=0f)return snapshot(); seconds+=dt
   // Speed control scales the time of the complete coupled simulation transaction.
   // Keep the refresh impulse coefficient fixed so it is not multiplied twice.
-  val refreshRate=if(refreshEnabled)18f else 0f; val oldParticles=particles.toList(); lastIncomingParticles=emptyList(); val oldOccupiedCells=occupiedCells(oldParticles); val oldOccupiedRegionCenter=occupiedCellCenter(oldOccupiedCells); val oldSystemCenter=centroid(particles); val oldLargest=largest(particles.map{it.id},links); val oldPatternCells=normalizedPatternCells(oldParticles); val oldCenter=centroid(particles.filter{it.id in oldLargest}); val energyIn=if(sourcesOn)2.4f*dt else 0f; storedEnergy+=energyIn
+  val refreshRate=if(refreshEnabled)18f else 0f; val oldParticles=particles.toList();
+  // Keep entry traces visible long enough to follow their path into the live pattern.
+  lastIncomingParticles=lastIncomingParticles.mapNotNull{trace->
+   val target=particles.firstOrNull{it.id==trace.id}?:return@mapNotNull null
+   val age=trace.age+dt
+   if(age>=.42f)null else {
+    val dx=target.x-trace.x;val dy=target.y-trace.y;val distance=kotlin.math.sqrt(dx*dx+dy*dy)
+    if(distance<=.002f)trace.copy(x=target.x,y=target.y,age=age)
+    else {val travel=(.72f*dt).coerceAtMost(distance);trace.copy(x=trace.x+dx/distance*travel,y=trace.y+dy/distance*travel,age=age)}
+   }
+  }; val oldOccupiedCells=occupiedCells(oldParticles); val oldOccupiedRegionCenter=occupiedCellCenter(oldOccupiedCells); val oldSystemCenter=centroid(particles); val oldLargest=largest(particles.map{it.id},links); val oldPatternCells=normalizedPatternCells(oldParticles); val oldCenter=centroid(particles.filter{it.id in oldLargest}); val energyIn=if(sourcesOn)2.4f*dt else 0f; storedEnergy+=energyIn
   val replacementIds=mutableMapOf<Long,Long>(); val moved=mutableListOf<OpenParticle>(); var entered=0; var exited=0; var replaced=0; var refreshed=0; var boundaryReplacements=0; var boundaryExitReplacements=0; var ageReplacements=0; var refreshShiftTotal=0f; var refreshShiftXTotal=0f; var refreshShiftYTotal=0f
   // Existing links also exert a local spring-like restoring force. Each link keeps
   // the distance at which it formed; this is not a global anchor or W-shape lock.
@@ -118,7 +128,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
       moved.removeAll{it.id==departing.id}
       val outgoing=departing.copy(x=departing.x+outX*.10f,y=departing.y+outY*.10f,
        vx=outX*.32f,vy=outY*.32f,age=0f)
-      lastOutgoingParticles=listOf(outgoing)
+      lastOutgoingParticles=lastOutgoingParticles+outgoing
       exited=1
 
       // Fresh matter enters from outside along a transient path and joins the
@@ -128,7 +138,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
       )
       moved+=incoming
       replacementIds[departing.id]=incoming.id
-      lastIncomingParticles=listOf(incoming)
+      lastIncomingParticles=lastIncomingParticles+incoming.copy(x=departing.x-outX*.10f,y=departing.y-outY*.10f,vx=outX*.72f,vy=outY*.72f,age=0f)
       entered=1
       replaced=1
       boundaryReplacements=1
@@ -148,6 +158,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
   lastIncomingParticles=lastIncomingParticles.filter{p->moved.any{it.id==p.id}}
   lastOutgoingParticles=lastOutgoingParticles.map{p->p.copy(x=p.x+p.vx*dt,y=p.y+p.vy*dt,age=p.age+dt)}
    .filter{it.age<.45f}
+  lastIncomingParticles=lastIncomingParticles.filter{it.age<.42f}
   particles.clear();particles.addAll(moved)
   // Refresh से बदले गए कण पुराने संबंध को विरासत में नहीं लेते।
   // पुराने ID मौजूद हों और दूरी सीमा में हो, तभी पुराना संबंध जारी रहता है।
