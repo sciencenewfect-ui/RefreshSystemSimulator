@@ -109,7 +109,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
   // Outgoing matter remains a visible, moving object after it leaves the system.
   // Keep its trajectory for a short transit outside the boundary instead of
   // redrawing a stationary marker at the old particle position.
-  val newlyExited=oldParticles.filter{it.id !in retainedIds}
+  val newlyExited=oldParticles.filter{it.id !in retainedIds}.map{it.copy(age=0f)}
   lastOutgoingParticles=(lastOutgoingParticles.map{p->p.copy(x=p.x+p.vx*dt,y=p.y+p.vy*dt,age=p.age+dt)}+newlyExited)
    .filter{it.age<3.0f&&kotlin.math.abs(it.x)<=1.28f&&kotlin.math.abs(it.y)<=1.28f}
   particles.clear();particles.addAll(moved)
