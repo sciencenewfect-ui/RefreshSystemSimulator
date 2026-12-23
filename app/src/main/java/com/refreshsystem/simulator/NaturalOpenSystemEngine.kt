@@ -130,7 +130,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
     // Keep the total live-plus-transit population bounded by the experiment's
     // capacity. Every exit can launch one matching arrival, never an extra
     // independent inflow stream.
-    if(lastIncomingParticles.size>=capacity||particles.size+lastIncomingParticles.size>=capacity) return@repeat
+    if(lastIncomingParticles.size>=capacity||moved.size+lastIncomingParticles.size>=capacity) return@repeat
     val side=random.nextInt(4)
     val tangent=(random.nextFloat()*1.5f)-.75f
     val speed=1.15f*refreshRate.coerceIn(.25f,3.75f)
