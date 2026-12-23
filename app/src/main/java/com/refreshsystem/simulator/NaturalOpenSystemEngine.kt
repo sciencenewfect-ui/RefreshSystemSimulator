@@ -172,7 +172,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
   }
   val liveById=particles.associateBy{it.id}
   val brokenRelations=links.filter{key(it.a,it.b) !in retainedOldKeys}
-  val repairEndpoints=(brokenRelations.flatMap{listOf(it.a,it.b)}+admitted.map{it.id}).distinct()
+  val repairEndpoints=(brokenRelations.flatMap{listOf(it.a,it.b)}+lastIncomingParticles.map{it.id}).distinct()
    .filter{it in liveById}.sorted()
   val availableCandidates=mutableListOf<Pair<Long,OpenLink>>()
   for(endpointId in repairEndpoints){
