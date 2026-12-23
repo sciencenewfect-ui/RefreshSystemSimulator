@@ -117,28 +117,46 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
       }.sum()
       p to (incident.size*.10f-strain)
      }
-     val departing=candidates.minByOrNull{it.second}?.first
+     // Select from the most vulnerable local sites, but do not lock Exit to
+     // one location. Small stochastic variation lets different weak/strained
+     // regions participate as the actual local state evolves.
+     val ranked=candidates.sortedBy{it.second}
+     val vulnerableCount=maxOf(1,(ranked.size*.30f).toInt())
+     val departing=ranked.take(vulnerableCount).randomOrNull(random)?.first
      if(departing!=null){
-      // The outgoing constituent visibly travels away from the pattern.
-      // There is no wall, square boundary, or stationary outside reservoir.
-      val center=centroid(moved)?: (0f to 0f)
-      val dx=departing.x-center.first;val dy=departing.y-center.second
-      val length=kotlin.math.sqrt(dx*dx+dy*dy).coerceAtLeast(.0001f)
-      val outX=dx/length;val outY=dy/length
+      // Exit direction follows the constituent's own motion. If it is nearly
+      // stationary, use the local imbalance of its neighbours as the direction.
+      val neighbours=links.filter{it.a==departing.id||it.b==departing.id}.mapNotNull{link->moved.firstOrNull{it.id==if(link.a==departing.id)link.b else link.a}}
+      var outX=departing.vx
+      var outY=departing.vy
+      if(kotlin.math.abs(outX)+kotlin.math.abs(outY)<.0001f){
+       outX=departing.x-(neighbours.map{it.x}.average().takeIf{it.isFinite()}?.toFloat()?:departing.x)
+       outY=departing.y-(neighbours.map{it.y}.average().takeIf{it.isFinite()}?.toFloat()?:departing.y)
+      }
+      val outLength=kotlin.math.sqrt(outX*outX+outY*outY).coerceAtLeast(.0001f)
+      outX/=outLength;outY/=outLength
       moved.removeAll{it.id==departing.id}
       val outgoing=departing.copy(x=departing.x+outX*.10f,y=departing.y+outY*.10f,
        vx=outX*.32f,vy=outY*.32f,age=0f)
       lastOutgoingParticles=lastOutgoingParticles+outgoing
       exited=1
 
-      // Fresh matter enters from outside along a transient path and joins the
-      // vacated local neighbourhood. The source particle is never parked outside.
-      val incoming=particle(departing.x,departing.y,.4f).copy(
-       vx=-outX*.32f,vy=-outY*.32f,age=0f
+      // Entry is selected independently from Exit. It may join at another
+      // currently exposed local site; no fixed entry point or 1:1 site pairing.
+      val entryAnchor=moved.randomOrNull(random)?:departing
+      var inX=entryAnchor.x-(moved.map{it.x}.average().takeIf{it.isFinite()}?.toFloat()?:entryAnchor.x)
+      var inY=entryAnchor.y-(moved.map{it.y}.average().takeIf{it.isFinite()}?.toFloat()?:entryAnchor.y)
+      if(kotlin.math.abs(inX)+kotlin.math.abs(inY)<.0001f){inX=-outX;inY=-outY}
+      val inLength=kotlin.math.sqrt(inX*inX+inY*inY).coerceAtLeast(.0001f)
+      inX/=inLength;inY/=inLength
+      val incoming=particle(entryAnchor.x+inX*.012f,entryAnchor.y+inY*.012f,.4f).copy(
+       vx=-inX*.32f,vy=-inY*.32f,age=0f
       )
       moved+=incoming
-      replacementIds[departing.id]=incoming.id
-      lastIncomingParticles=lastIncomingParticles+incoming.copy(x=departing.x-outX*.10f,y=departing.y-outY*.10f,vx=outX*.72f,vy=outY*.72f,age=0f)
+      lastIncomingParticles=lastIncomingParticles+incoming.copy(
+       x=entryAnchor.x+inX*.12f,y=entryAnchor.y+inY*.12f,
+       vx=-inX*.72f,vy=-inY*.72f,age=0f
+      )
       entered=1
       replaced=1
       boundaryReplacements=1
