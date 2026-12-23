@@ -173,10 +173,24 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
     p.copy(x=p.x+vx*dt,y=p.y+vy*dt,vx=vx,vy=vy,age=p.age+dt)
    }
   }
-  // Admission happens at a real encounter with an existing particle inside
-  // the boundary; merely crossing the box edge does not end the purple transit.
-  val admitted=advancedIncoming.filter{p->kotlin.math.abs(p.x)<=1.0f&&kotlin.math.abs(p.y)<=1.0f&&particles.any{q->val dx=q.x-p.x;val dy=q.y-p.y;dx*dx+dy*dy<=.085f*.085f}}
-  lastIncomingParticles=advancedIncoming.filter{it.age<8f&&kotlin.math.abs(it.x)<=1.28f&&kotlin.math.abs(it.y)<=1.28f&&it !in admitted}
+  // Detect an encounter along the complete transit segment, not only at
+  // its final point. At high speed a particle can cross a neighbour's capture
+  // radius between frames; endpoint-only testing made it pass through forever.
+  val incomingById=lastIncomingParticles.associateBy{it.id}
+  val admitted=advancedIncoming.mapNotNull{p->
+   val from=incomingById[p.id]?:p
+   val sx=p.x-from.x;val sy=p.y-from.y
+   val encounter=particles.mapNotNull{q->
+    val length2=sx*sx+sy*sy
+    val t=if(length2<1e-10f)0f else (((q.x-from.x)*sx+(q.y-from.y)*sy)/length2).coerceIn(0f,1f)
+    val hx=from.x+sx*t;val hy=from.y+sy*t
+    val dx=q.x-hx;val dy=q.y-hy
+    if(dx*dx+dy*dy<=.085f*.085f&&kotlin.math.abs(hx)<=1f&&kotlin.math.abs(hy)<=1f) Triple(t,hx,hy) else null
+   }.minByOrNull{it.first}
+   encounter?.let{p.copy(x=it.second,y=it.third)}
+  }
+  val admittedIds=admitted.map{it.id}.toSet()
+  lastIncomingParticles=advancedIncoming.filter{it.age<8f&&kotlin.math.abs(it.x)<=1.28f&&kotlin.math.abs(it.y)<=1.28f&&it.id !in admittedIds}
   moved+=admitted
   entered=admitted.size
   lastOutgoingParticles=lastOutgoingParticles.map{p->p.copy(x=p.x+p.vx*dt,y=p.y+p.vy*dt,age=p.age+dt)}
