@@ -10,7 +10,7 @@ data class OpenHistoryPoint(val seconds:Float,val allCenterDistance:Float,val la
 data class OpenSnapshot(val particles:List<OpenParticle>,val links:List<OpenLink>,val metrics:OpenMetrics,val sourcesOn:Boolean,val history:List<OpenHistoryPoint>,val largestGroupIds:Set<Long>,val newLinksThisStep:List<OpenLink> = emptyList(),val brokenLinksVisualThisStep:List<BrokenLinkVisual> = emptyList())
 
 /** Exploratory open-system toy model. The observation window imposes no target pattern. */
-class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=300) {
+class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
  private val random=Random(seed); private val particles=mutableListOf<OpenParticle>(); private val links=mutableListOf<OpenLink>()
  private var nextId=1L; private var refreshAccumulator=0f; private var refreshCursor=0; private var driftX=0f; private var driftY=0f; private var referenceCenterX=0f; private var referenceCenterY=0f; private var sourcesOn=true; private var refreshEnabled=true; private var seconds=0f; private var storedEnergy=45f; private var metrics=OpenMetrics(); private val history=mutableListOf<OpenHistoryPoint>(); private var nextHistoryAt=0f; private var totalBrokenLinks=0L; private var totalNewLinks=0L; private var totalLocalRefreshes=0L; private var totalAllReplacements=0L; private var lastNewLinks=emptyList<OpenLink>(); private var lastBrokenLinkVisuals=emptyList<BrokenLinkVisual>(); private var initialPatternCells:Set<Int> = emptySet(); private var initialFixedPlaceCells:Set<Int> = emptySet()
  init { initializePopulation(); initialPatternCells=normalizedPatternCells(particles); initialFixedPlaceCells=occupiedCells(particles); referenceCenterX=0f; referenceCenterY=0f }
