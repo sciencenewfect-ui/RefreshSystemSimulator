@@ -105,7 +105,14 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
   var entered=replaced
   totalLocalRefreshes+=refreshed.toLong(); totalAllReplacements+=replaced.toLong()
   // One global refresh event updates every particle in the same transaction. A small stochastic subset is renewed locally; boundary and age exits remain separate matter-flow events.
-  val retainedIds=moved.map{it.id}.toSet(); lastOutgoingParticles=oldParticles.filter{it.id !in retainedIds}; particles.clear();particles.addAll(moved)
+  val retainedIds=moved.map{it.id}.toSet()
+  // Outgoing matter remains a visible, moving object after it leaves the system.
+  // Keep its trajectory for a short transit outside the boundary instead of
+  // redrawing a stationary marker at the old particle position.
+  val newlyExited=oldParticles.filter{it.id !in retainedIds}
+  lastOutgoingParticles=(lastOutgoingParticles.map{p->p.copy(x=p.x+p.vx*dt,y=p.y+p.vy*dt,age=p.age+dt)}+newlyExited)
+   .filter{it.age<3.0f&&kotlin.math.abs(it.x)<=1.28f&&kotlin.math.abs(it.y)<=1.28f}
+  particles.clear();particles.addAll(moved)
   // Refresh से बदले गए कण पुराने संबंध को विरासत में नहीं लेते।
   // पुराने ID मौजूद हों और दूरी सीमा में हो, तभी पुराना संबंध जारी रहता है।
   val next=mutableListOf<OpenLink>()
