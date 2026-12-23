@@ -81,35 +81,49 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
    // the boundary band; the separate outer crossing test decides true outflow.
    val refreshedX=(nx+refreshX).coerceIn(-1.02f,1.02f)
    val refreshedY=(ny+refreshY).coerceIn(-1.02f,1.02f)
-   if(kotlin.math.abs(nx)>1.02f||kotlin.math.abs(ny)>1.02f){
-    // Outflow is a genuine boundary crossing. It is not paired with a
-    // replacement particle and therefore may change population independently.
+   // Outflow is evaluated continuously for every particle during the same
+   // refresh transaction as reservoir inflow. Boundary crossing is one route;
+   // local bond strain / weak coordination can also release a particle into
+   // the environment. This is stochastic and independent of the entry count.
+   val crossedX=kotlin.math.abs(nx)>1.02f
+   val crossedY=kotlin.math.abs(ny)>1.02f
+   val coordination=links.count{it.a==p.id||it.b==p.id}
+   val localStrain=links.filter{it.a==p.id||it.b==p.id}.mapNotNull{link->
+    val other=particles.firstOrNull{it.id==if(link.a==p.id)link.b else link.a}
+    other?.let{q->val dx=q.x-p.x;val dy=q.y-p.y;kotlin.math.abs(kotlin.math.sqrt(dx*dx+dy*dy)-link.restLength)}
+   }.average().toFloat().coerceAtLeast(0f)
+   val releaseHazard=(.035f+if(coordination==0).055f else if(coordination==1).025f else 0f+localStrain.coerceAtMost(.08f)*.35f)
+   val stochasticRelease=refreshEnabled&&sourcesOn&&storedEnergy>.05f&&random.nextFloat()<(1f-kotlin.math.exp(-refreshRate*dt*releaseHazard))
+   if(crossedX||crossedY||stochasticRelease){
     exited++
-    val crossedX=kotlin.math.abs(nx)>1.02f
-    val crossedY=kotlin.math.abs(ny)>1.02f
-    val sideX=if(nx>0f)1f else -1f
-    val sideY=if(ny>0f)1f else -1f
-    val outX=if(crossedX)sideX else 0f
-    val outY=if(!crossedX&&crossedY)sideY else 0f
-    val exitX=if(crossedX)sideX*1.02f else nx.coerceIn(-1.02f,1.02f)
-    val exitY=if(!crossedX&&crossedY)sideY*1.02f else ny.coerceIn(-1.02f,1.02f)
-    lastOutgoingParticles=(lastOutgoingParticles+p.copy(x=exitX,y=exitY,vx=outX*maxOf(kotlin.math.abs(vx),.72f),vy=outY*maxOf(kotlin.math.abs(vy),.72f),age=0f)).takeLast(96)
+    val center=centroid(particles)
+    val dx=p.x-(center?.first?:0f);val dy=p.y-(center?.second?:0f)
+    val d=kotlin.math.sqrt(dx*dx+dy*dy).coerceAtLeast(.0001f)
+    val outX=if(crossedX)if(nx>0f)1f else -1f else dx/d
+    val outY=if(!crossedX&&crossedY)if(ny>0f)1f else -1f else if(crossedX)0f else dy/d
+    val exitX=if(crossedX)(if(nx>0f)1.02f else -1.02f) else nx
+    val exitY=if(crossedY)(if(ny>0f)1.02f else -1.02f) else ny
+    lastOutgoingParticles=(lastOutgoingParticles+p.copy(x=exitX,y=exitY,vx=outX*maxOf(kotlin.math.abs(vx),.18f),vy=outY*maxOf(kotlin.math.abs(vy),.18f),age=0f)).takeLast(96)
    } else moved+=p.copy(x=refreshedX,y=refreshedY,vx=vx*(if(storedEnergy>.02f).985f else .98f),vy=vy*(if(storedEnergy>.02f).985f else .98f),energy=(p.energy+drive*.012f*dt).coerceAtMost(1.5f),age=p.age+dt)
    refreshShiftTotal+=kotlin.math.sqrt(refreshX*refreshX+refreshY*refreshY);refreshShiftXTotal+=refreshX;refreshShiftYTotal+=refreshY
   }
   // Independent environmental inflow is evaluated in the SAME refresh
   // transaction as outflow. It is not tied to an exiting particle: counts,
   // identities and boundary locations are free to differ.
-  // A reservoir admission is more likely where the boundary is locally open
-  // (low nearby occupancy); the sampled side/location is not predetermined.
-  if(refreshEnabled&&sourcesOn&&storedEnergy>.05f&&random.nextFloat()<(1f-kotlin.math.exp(-refreshRate*dt*1.4f))){
+  // Reservoir inflow has its own independent stochastic hazard. It runs in
+  // every active refresh transaction; the number and locations are not paired
+  // with outgoing particles. Several boundary micro-sites are sampled.
+  if(refreshEnabled&&sourcesOn&&storedEnergy>.05f){
+   val entryAttempts=maxOf(1,particles.size/24)
+   repeat(entryAttempts){
    val side=random.nextInt(4)
    val along=(random.nextFloat()*1.8f)-.9f
    val entryX=when(side){0->-.995f;1->.995f;else->along}
    val entryY=when(side){2->-.995f;3->.995f;else->along}
    val nearby=moved.count{val dx=it.x-entryX;val dy=it.y-entryY;dx*dx+dy*dy<.12f*.12f}
    val localAvailability=(1f-nearby/5f).coerceIn(0f,1f)
-   if(random.nextFloat()<localAvailability){
+   val entryHazard=1f-kotlin.math.exp(-refreshRate*dt*.9f)
+   if(random.nextFloat()<entryHazard*localAvailability){
     val inwardX=if(side==0)1f else if(side==1)-1f else 0f
     val inwardY=if(side==2)1f else if(side==3)-1f else 0f
     val incoming=particle(entryX,entryY,.4f).copy(vx=inwardX*.12f,vy=inwardY*.12f,age=0f)
@@ -117,6 +131,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
     lastIncomingParticles=(lastIncomingParticles+incoming).takeLast(96)
     entered++
     boundaryReplacements++
+   }
    }
   }
   // Transit markers are visual history only; entry/exit counts above describe
