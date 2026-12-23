@@ -134,10 +134,23 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
    val target=particles.minByOrNull{q->(q.x-p.x)*(q.x-p.x)+(q.y-p.y)*(q.y-p.y)}
    if(target==null)p.copy(x=p.x+p.vx*dt,y=p.y+p.vy*dt,age=p.age+dt)
    else{
-    val dx=target.x-p.x;val dy=target.y-p.y;val d=kotlin.math.sqrt(dx*dx+dy*dy).coerceAtLeast(.0001f)
-    val travelSpeed=(1.65f*refreshSpeedMultiplier).coerceIn(.55f,4.5f)
-    val vx=(p.vx*.25f+dx/d*travelSpeed*.75f).coerceIn(-2.8f,2.8f)
-    val vy=(p.vy*.25f+dy/d*travelSpeed*.75f).coerceIn(-2.8f,2.8f)
+    // Aim through the boundary toward the interior of the largest live
+    // connected structure, rather than chasing the nearest boundary particle.
+    // The incoming object remains outside until its trajectory reaches a real
+    // particle neighbourhood; only then can it be admitted and form links.
+    val mainIds=largest(particles.map{it.id},links)
+    val mainParticles=particles.filter{it.id in mainIds}
+    val targetCenter=centroid(mainParticles)
+    val interiorTarget=if(targetCenter==null)target else mainParticles.minByOrNull{q->
+     val dx=q.x-targetCenter.first;val dy=q.y-targetCenter.second;dx*dx+dy*dy
+    }?:target
+    val dx=interiorTarget.x-p.x;val dy=interiorTarget.y-p.y
+    val d=kotlin.math.sqrt(dx*dx+dy*dy).coerceAtLeast(.0001f)
+    // dt already carries the shared Speed Controller multiplier; do not
+    // multiply velocity by it a second time (that made high-speed runs unstable).
+    val travelSpeed=1.65f
+    val vx=(p.vx*.12f+dx/d*travelSpeed*.88f).coerceIn(-2.8f,2.8f)
+    val vy=(p.vy*.12f+dy/d*travelSpeed*.88f).coerceIn(-2.8f,2.8f)
     p.copy(x=p.x+vx*dt,y=p.y+vy*dt,vx=vx,vy=vy,age=p.age+dt)
    }
   }
