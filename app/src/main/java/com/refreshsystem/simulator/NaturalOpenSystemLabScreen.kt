@@ -39,6 +39,7 @@ private val NBg=Color(0xFF091321); private val NPanel=Color(0xFF142338); private
     if(track.state!=AudioTrack.STATE_INITIALIZED){track.release();return@withContext}
     val samples=ShortArray(bufferSize);var phase=0.0;var smoothedFrequency=180.0
     try{
+     track.setVolume(1.0f)
      track.play()
      while(isActive){
       // One engine step is one coordinated whole-system refresh transaction:
@@ -55,7 +56,9 @@ private val NBg=Color(0xFF091321); private val NPanel=Color(0xFF142338); private
        if(smoothedFrequency>0.0){phase+=2.0*PI*smoothedFrequency/sampleRate;if(phase>2.0*PI)phase-=2.0*PI}
        samples[i]=(sin(phase)*amplitude).toInt().toShort()
       }
-      track.write(samples,0,samples.size)
+      // Blocking writes prevent an ever-growing audio queue at high refresh speed.
+      val written=track.write(samples,0,samples.size,AudioTrack.WRITE_BLOCKING)
+      if(written<0)break
      }
     }finally{try{track.pause();track.flush();track.stop()}catch(_:Exception){};track.release()}
    }
