@@ -101,9 +101,12 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
   // refresh step. The probability scales with elapsed time and refresh rate,
   // so there is no fixed N-second spawn timer or one-to-one exit replacement.
   if(sourcesOn&&refreshEnabled){
-   // Capacity is the initial population, not a hard ceiling: an open system
-   // may temporarily gain or lose particles as boundary fluxes compete.
-   val inflowHazard=0.65f*refreshRate
+   // External inflow is a stochastic boundary flux, not a per-cycle
+   // replacement for every particle that leaves. Keep its baseline modest so
+   // the system cannot be flooded by arrivals while the natural outflow is low.
+   // Both fluxes still accelerate with the same whole-system refresh rate;
+   // their observed counts are deliberately NOT forced to match.
+   val inflowHazard=0.12f*refreshRate
    val inflowProbability=(1f-kotlin.math.exp(-inflowHazard*dt)).coerceIn(0f,1f)
    if(particles.size+lastIncomingParticles.size<160 && lastIncomingParticles.size<24 && random.nextFloat()<inflowProbability){
     val side=random.nextInt(4)
