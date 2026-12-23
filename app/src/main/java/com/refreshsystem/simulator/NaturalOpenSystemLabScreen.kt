@@ -93,12 +93,9 @@ private fun visibleFrameMotion(current:OpenSnapshot,previous:OpenSnapshot):Pair<
 @Composable private fun NaturalCanvas(state:OpenSnapshot,previous:OpenSnapshot){
  Canvas(Modifier.fillMaxWidth().height(300.dp).background(Color(0xFF0B1B2D),RoundedCornerShape(12.dp))){
   val m=18.dp.toPx();val left=m;val top=m;val w=size.width-2*m;val h=size.height-2*m
-  // The square is a reservoir/observation boundary, not a wall or force.
+  // Open observation space: no enclosing boundary and no parked outside particles.
   val scale=minOf(w/2.5f,h/2.5f)
-  val centerX=0f;val centerY=0f
   fun mapPoint(x:Float,y:Float)=Offset(left+w*.5f+x*scale,top+h*.5f-y*scale)
-  drawRect(NAccent.copy(alpha=.70f),Offset(left+w*.5f-scale,top+h*.5f-scale),Size(2f*scale,2f*scale),style=Stroke(1.5.dp.toPx()))
-  state.boundaryReservoirParticles.forEach{p->drawCircle(Color(0xFFB69CFF).copy(alpha=.8f),4.dp.toPx(),mapPoint(p.x,p.y))}
   val pts=state.particles.associate{it.id to mapPoint(it.x,it.y)}
   state.links.forEach{l->val a=pts[l.a];val b=pts[l.b];if(a!=null&&b!=null){drawLine(NAccent.copy(alpha=.32f),a,b,1.dp.toPx())}}
    // Short visual displacement traces compare persistent particle IDs across displayed frames; no particle motion is fabricated or amplified.
@@ -117,16 +114,11 @@ private fun visibleFrameMotion(current:OpenSnapshot,previous:OpenSnapshot):Pair<
 }
 @Composable private fun ZoomedPattern(state:OpenSnapshot){
  Canvas(Modifier.fillMaxWidth().height(260.dp).background(Color(0xFF0B1B2D),RoundedCornerShape(10.dp))){
-  // The pale straight line is the fixed starting-place reference. It is not a force or target.
+  // Open view without a fixed square, wall, or permanent outside reservoir.
   val pad=18.dp.toPx();val w=size.width-2*pad;val h=size.height-2*pad
-  fun point(x:Float,y:Float)=Offset(pad+(x+1f)*.5f*w,pad+(1f-y)*.5f*h)
-  val reference=listOf(-.70f to .34f,-.35f to -.34f,0f to .34f,.35f to -.34f,.70f to .34f)
-  for(i in 0 until reference.lastIndex){
-   drawLine(Color.White.copy(alpha=.30f),point(reference[i].first,reference[i].second),point(reference[i+1].first,reference[i+1].second),2.dp.toPx())
-  }
-  reference.forEach{drawCircle(Color.White.copy(alpha=.32f),3.dp.toPx(),point(it.first,it.second))}
-  // Show every current particle, not only the largest connected group, so separated line segments/fragments remain visible.
-  fun outsidePoint(x:Float,y:Float)=Offset(pad+(x+1.25f)/2.5f*w,pad+(1.25f-y)/2.5f*h)
+  fun point(x:Float,y:Float)=Offset(pad+(x+1.25f)/2.5f*w,pad+(1.25f-y)/2.5f*h)
+  // Show every current particle, including separated fragments.
+  fun outsidePoint(x:Float,y:Float)=point(x,y)
   val pts=state.particles.associate{it.id to outsidePoint(it.x,it.y)}
   state.links.forEach{link->
    val a=pts[link.a];val b=pts[link.b]
@@ -141,9 +133,7 @@ private fun visibleFrameMotion(current:OpenSnapshot,previous:OpenSnapshot):Pair<
    drawCircle(NAccent,5.2.dp.toPx(),point)
    drawCircle(Color(0xFF071525).copy(alpha=.55f),1.4.dp.toPx(),point)
   }
-  // Fixed observation-place marker; it never attracts or recentres the system.
-  val center=point(0f,0f)
-  drawCircle(Color.White.copy(alpha=.75f),4.dp.toPx(),center,style=Stroke(1.dp.toPx()))
+
  }
 }
 @Composable private fun HistoryChart(history:List<OpenHistoryPoint>){
