@@ -77,8 +77,10 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
    val refreshDistance=(.012f*refreshRate*dt)*(0.5f+random.nextFloat())
    val refreshX=kotlin.math.cos(refreshAngle)*refreshDistance
    val refreshY=kotlin.math.sin(refreshAngle)*refreshDistance
-   val refreshedX=(nx+refreshX).coerceIn(-.98f,.98f)
-   val refreshedY=(ny+refreshY).coerceIn(-.98f,.98f)
+   // Do not pin particles to the inner observation edge. Let them move through
+   // the boundary band; the separate outer crossing test decides true outflow.
+   val refreshedX=(nx+refreshX).coerceIn(-1.02f,1.02f)
+   val refreshedY=(ny+refreshY).coerceIn(-1.02f,1.02f)
    if(kotlin.math.abs(nx)>1.02f||kotlin.math.abs(ny)>1.02f){
     exited++
     if(sourcesOn&&refreshEnabled){
