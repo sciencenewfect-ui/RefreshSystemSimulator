@@ -90,14 +90,10 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
       // opposite boundary and is admitted only after crossing inward.
       val outX=if(kotlin.math.abs(nx)>1.02f) if(nx>0f)1f else -1f else 0f
       val outY=if(outX==0f) if(ny>0f)1f else -1f else 0f
+      // An exiting particle is only an outflow event. Inflow is generated
+      // independently by the external reservoir below, never as a paired clone.
       lastOutgoingParticles=lastOutgoingParticles+(p.copy(x=nx.coerceIn(-1.25f,1.25f),y=ny.coerceIn(-1.25f,1.25f),vx=outX*.72f,vy=outY*.72f,age=0f))
-      if(sourcesOn&&refreshEnabled){
-       val entryX=if(outX!=0f)-outX*1.16f else nx.coerceIn(-.92f,.92f)
-       val entryY=if(outY!=0f)-outY*1.16f else ny.coerceIn(-.92f,.92f)
-       val incoming=particle(entryX,entryY,.4f).copy(vx=outX*.72f,vy=outY*.72f,age=0f)
-       lastIncomingParticles=lastIncomingParticles+incoming
-       boundaryReplacements++;boundaryExitReplacements++
-      }
+      boundaryExitReplacements++
      }else{
       // Age renewal stays local; it is not counted as matter crossing the boundary.
       val angle=random.nextFloat()*6.2831855f
@@ -111,8 +107,26 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
    else moved+=p.copy(x=refreshedX,y=refreshedY,vx=vx*(if(storedEnergy>.02f).82f else .80f),vy=vy*(if(storedEnergy>.02f).82f else .80f),energy=(p.energy+drive*.012f*dt).coerceAtMost(1.5f),age=p.age+dt)
    refreshShiftTotal+=kotlin.math.sqrt(refreshX*refreshX+refreshY*refreshY);refreshShiftXTotal+=refreshX;refreshShiftYTotal+=refreshY
   }
-  // No clock-driven exchange: entry and exit emerge only from particle
-  // motion and boundary interaction in the same continuous refresh dynamics.
+  // Open-boundary reservoir: independent stochastic inflow, sampled every
+  // refresh step. The probability scales with elapsed time and refresh rate,
+  // so there is no fixed N-second spawn timer or one-to-one exit replacement.
+  if(sourcesOn&&refreshEnabled&&moved.size<capacity){
+   val inflowHazard=0.65f*refreshRate
+   val inflowProbability=(1f-kotlin.math.exp(-inflowHazard*dt)).coerceIn(0f,1f)
+   if(random.nextFloat()<inflowProbability){
+    val side=random.nextInt(4)
+    val tangent=(random.nextFloat()*1.84f)-.92f
+    val speed=(.12f+.12f*random.nextFloat())*refreshRate.coerceAtLeast(.1f)
+    val incoming=when(side){
+     0->particle(-1.16f,tangent,.4f).copy(vx=speed,vy=0f,age=0f)
+     1->particle(1.16f,tangent,.4f).copy(vx=-speed,vy=0f,age=0f)
+     2->particle(tangent,-1.16f,.4f).copy(vx=0f,vy=speed,age=0f)
+     else->particle(tangent,1.16f,.4f).copy(vx=0f,vy=-speed,age=0f)
+    }
+    lastIncomingParticles=lastIncomingParticles+incoming
+   }
+  }
+  // No clock-driven exchange: entry and exit are independent boundary flows.
   var entered=replaced
   totalLocalRefreshes+=refreshed.toLong(); totalAllReplacements+=replaced.toLong()
   // One global refresh event updates every particle in the same transaction. A small stochastic subset is renewed locally; boundary and age exits remain separate matter-flow events.
