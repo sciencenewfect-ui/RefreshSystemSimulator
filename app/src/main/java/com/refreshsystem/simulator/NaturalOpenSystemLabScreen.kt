@@ -84,7 +84,7 @@ private fun visibleFrameMotion(current:OpenSnapshot,previous:OpenSnapshot):Pair<
 @Composable private fun NaturalCanvas(state:OpenSnapshot,previous:OpenSnapshot){
  Canvas(Modifier.fillMaxWidth().height(300.dp).background(Color(0xFF0B1B2D),RoundedCornerShape(12.dp))){
   val m=18.dp.toPx();val left=m;val top=m;val w=size.width-2*m;val h=size.height-2*m
-  drawRect(NAccent.copy(alpha=.48f),Offset(left,top),Size(w,h),style=Stroke(1.5.dp.toPx()))
+  drawRect(NAccent.copy(alpha=.48f),Offset(left+.1f*w,top+.1f*h),Size(.8f*w,.8f*h),style=Stroke(1.5.dp.toPx()))
   val pts=state.particles.associate{it.id to Offset(left+(it.x+1.25f)/2.5f*w,top+(it.y+1.25f)/2.5f*h)}
   state.links.forEach{l->val a=pts[l.a];val b=pts[l.b];if(a!=null&&b!=null){drawLine(NAccent.copy(alpha=.32f),a,b,1.dp.toPx())}}
    // Short visual displacement traces compare persistent particle IDs across displayed frames; no particle motion is fabricated or amplified.
