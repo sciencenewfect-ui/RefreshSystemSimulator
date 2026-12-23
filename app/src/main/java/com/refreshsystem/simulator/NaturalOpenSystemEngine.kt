@@ -67,14 +67,14 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
   particles.forEachIndexed{particleIndex,p->
    val drive=(storedEnergy/90f).coerceIn(0f,1.2f); val jitter=if(storedEnergy>.05f).006f else .003f
    val force=localForces[p.id]?: (0f to 0f);val bondForce=linkForces[p.id]?: (0f to 0f)
-   val vx=(p.vx+(force.first+bondForce.first)*dt+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.18f,.18f)
+   val vx=(p.vx+(force.first+bondForce.first)*dt+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.55f,.55f)
    val vy=(p.vy+(force.second+bondForce.second)*dt+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.18f,.18f)
    // No independent vibration force: motion must emerge from the shared
    // refresh transaction, existing interactions and changing links.
    val nx=p.x+(vx+driftX)*dt
    val ny=p.y+(vy+driftY)*dt
    val refreshAngle=random.nextFloat()*6.2831855f
-   val refreshDistance=(.012f*refreshRate*dt)*(0.5f+random.nextFloat())
+   val refreshDistance=(.12f*refreshRate*dt)*(0.5f+random.nextFloat())
    val refreshX=kotlin.math.cos(refreshAngle)*refreshDistance
    val refreshY=kotlin.math.sin(refreshAngle)*refreshDistance
    // Do not pin particles to the inner observation edge. Let them move through
@@ -105,7 +105,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
      }
     }
    }
-   else moved+=p.copy(x=refreshedX,y=refreshedY,vx=vx*(if(storedEnergy>.02f).82f else .80f),vy=vy*(if(storedEnergy>.02f).82f else .80f),energy=(p.energy+drive*.012f*dt).coerceAtMost(1.5f),age=p.age+dt)
+   else moved+=p.copy(x=refreshedX,y=refreshedY,vx=vx*(if(storedEnergy>.02f).985f else .98f),vy=vy*(if(storedEnergy>.02f).985f else .98f),energy=(p.energy+drive*.012f*dt).coerceAtMost(1.5f),age=p.age+dt)
    refreshShiftTotal+=kotlin.math.sqrt(refreshX*refreshX+refreshY*refreshY);refreshShiftXTotal+=refreshX;refreshShiftYTotal+=refreshY
   }
   // Open-boundary reservoir: independent stochastic inflow, sampled every
@@ -119,7 +119,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
    if(particles.size+lastIncomingParticles.size<160 && lastIncomingParticles.size<24 && random.nextFloat()<inflowProbability){
     val side=random.nextInt(4)
     val tangent=(random.nextFloat()*1.84f)-.92f
-    val speed=(.12f+.12f*random.nextFloat())*refreshRate.coerceAtLeast(.1f)
+    val speed=(.45f+.25f*random.nextFloat())*refreshRate.coerceAtLeast(.1f)
     val incoming=when(side){
      0->particle(-1.16f,tangent,.4f).copy(vx=speed,vy=0f,age=0f)
      1->particle(1.16f,tangent,.4f).copy(vx=-speed,vy=0f,age=0f)
