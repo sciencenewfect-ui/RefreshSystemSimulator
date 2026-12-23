@@ -135,7 +135,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
    if(target==null)p.copy(x=p.x+p.vx*dt,y=p.y+p.vy*dt,age=p.age+dt)
    else{
     val dx=target.x-p.x;val dy=target.y-p.y;val d=kotlin.math.sqrt(dx*dx+dy*dy).coerceAtLeast(.0001f)
-    val travelSpeed=(.85f*refreshSpeedMultiplier).coerceIn(.35f,2.8f)
+    val travelSpeed=(1.65f*refreshSpeedMultiplier).coerceIn(.55f,4.5f)
     val vx=(p.vx*.25f+dx/d*travelSpeed*.75f).coerceIn(-2.8f,2.8f)
     val vy=(p.vy*.25f+dy/d*travelSpeed*.75f).coerceIn(-2.8f,2.8f)
     p.copy(x=p.x+vx*dt,y=p.y+vy*dt,vx=vx,vy=vy,age=p.age+dt)
@@ -143,7 +143,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
   }
   // Admission happens at a real encounter with an existing particle inside
   // the boundary; merely crossing the box edge does not end the purple transit.
-  val admitted=advancedIncoming.filter{p->kotlin.math.abs(p.x)<=1.0f&&kotlin.math.abs(p.y)<=1.0f&&particles.any{q->val dx=q.x-p.x;val dy=q.y-p.y;dx*dx+dy*dy<=.055f*.055f}}
+  val admitted=advancedIncoming.filter{p->kotlin.math.abs(p.x)<=1.0f&&kotlin.math.abs(p.y)<=1.0f&&particles.any{q->val dx=q.x-p.x;val dy=q.y-p.y;dx*dx+dy*dy<=.085f*.085f}}
   lastIncomingParticles=advancedIncoming.filter{it.age<8f&&kotlin.math.abs(it.x)<=1.28f&&kotlin.math.abs(it.y)<=1.28f&&it !in admitted}
   moved+=admitted
   entered=admitted.size
@@ -213,7 +213,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
    particles.asSequence()
     .filter{it.id!=endpointId&&key(endpointId,it.id) !in linked&&key(endpointId,it.id) !in previousLinkKeys}
     .map{candidate->candidate to kotlin.math.sqrt((candidate.x-origin.x)*(candidate.x-origin.x)+(candidate.y-origin.y)*(candidate.y-origin.y))}
-    .filter{it.second<=.050f}
+    .filter{it.second<=.085f}
     .sortedBy{it.second}
     .firstOrNull()?.let{(candidate,distance)->availableCandidates+=endpointId to OpenLink(endpointId,candidate.id,distance)}
   }
