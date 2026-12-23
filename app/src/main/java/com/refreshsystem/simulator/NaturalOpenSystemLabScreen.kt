@@ -51,7 +51,9 @@ private val NBg=Color(0xFF091321); private val NPanel=Color(0xFF142338); private
       // changes the pitch, while a stronger signal avoids an inaudible low-level tone.
       val targetFrequency=if(refreshCyclesPerSecond<=0.0)0.0 else (180.0+refreshCyclesPerSecond*.45).coerceIn(180.0,1000.0)
       smoothedFrequency=smoothedFrequency*.88+targetFrequency*.12
-      val amplitude=if(targetFrequency==0.0)0.0 else 9000.0
+      // Keep the vibration clearly audible while scaling its intensity
+      // with the same user-controlled refresh speed as the simulation.
+      val amplitude=if(targetFrequency==0.0)0.0 else (6500.0+latestStepsPerFrame*2200.0).coerceIn(6500.0,14500.0)
       for(i in samples.indices){
        if(smoothedFrequency>0.0){phase+=2.0*PI*smoothedFrequency/sampleRate;if(phase>2.0*PI)phase-=2.0*PI}
        samples[i]=(sin(phase)*amplitude).toInt().toShort()
