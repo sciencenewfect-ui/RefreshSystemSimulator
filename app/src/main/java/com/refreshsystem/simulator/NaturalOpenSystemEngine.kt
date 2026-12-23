@@ -153,15 +153,15 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
    // Incoming matter keeps its visible identity after crossing the boundary.
    // Its path is guided by the nearest live particle, so it can reach the
    // structure instead of being admitted and stranded along the outer edge.
-   val target=particles.minByOrNull{q->(q.x-p.x)*(q.x-p.x)+(q.y-p.y)*(q.y-p.y)}
+   val target=moved.minByOrNull{q->(q.x-p.x)*(q.x-p.x)+(q.y-p.y)*(q.y-p.y)}
    if(target==null)p.copy(x=p.x+p.vx*dt,y=p.y+p.vy*dt,age=p.age+dt)
    else{
     // Aim through the boundary toward the interior of the largest live
     // connected structure, rather than chasing the nearest boundary particle.
     // The incoming object remains outside until its trajectory reaches a real
     // particle neighbourhood; only then can it be admitted and form links.
-    val mainIds=largest(particles.map{it.id},links)
-    val mainParticles=particles.filter{it.id in mainIds}
+    val mainIds=largest(moved.map{it.id},links)
+    val mainParticles=moved.filter{it.id in mainIds}
     val targetCenter=centroid(mainParticles)
     val interiorTarget=if(targetCenter==null)target else mainParticles.minByOrNull{q->
      val dx=q.x-targetCenter.first;val dy=q.y-targetCenter.second;dx*dx+dy*dy
@@ -183,7 +183,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
   val admitted=advancedIncoming.mapNotNull{p->
    val from=incomingById[p.id]?:p
    val sx=p.x-from.x;val sy=p.y-from.y
-   val encounter=particles.mapNotNull{q->
+   val encounter=moved.mapNotNull{q->
     val length2=sx*sx+sy*sy
     val t=if(length2<1e-10f)0f else (((q.x-from.x)*sx+(q.y-from.y)*sy)/length2).coerceIn(0f,1f)
     val hx=from.x+sx*t;val hy=from.y+sy*t
