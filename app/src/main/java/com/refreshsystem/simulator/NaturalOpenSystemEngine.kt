@@ -21,7 +21,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
  fun step(rawDt:Float):OpenSnapshot {
   val dt=rawDt.coerceIn(0f,.06f); if(dt<=0f)return snapshot(); seconds+=dt
   refreshAccumulator+=(if(refreshEnabled)3.2f*dt else 0f); val globalRefresh=refreshEnabled&&refreshAccumulator>=1f; if(globalRefresh)refreshAccumulator-=1f; val oldParticles=particles.toList(); val oldOccupiedCells=occupiedCells(oldParticles); val oldOccupiedRegionCenter=occupiedCellCenter(oldOccupiedCells); val oldSystemCenter=centroid(particles); val oldLargest=largest(particles.map{it.id},links); val oldPatternCells=normalizedPatternCells(oldParticles); val oldCenter=centroid(particles.filter{it.id in oldLargest}); val energyIn=if(sourcesOn)2.4f*dt else 0f; storedEnergy+=energyIn
-  val oldLinks=links.associateBy{key(it.a,it.b)}; val replacementIds=mutableMapOf<Long,Long>(); val moved=mutableListOf<OpenParticle>(); var exited=0; var replaced=0; var refreshed=0; var boundaryReplacements=0; var boundaryExitReplacements=0; var ageReplacements=0; var refreshShiftTotal=0f; var refreshShiftXTotal=0f; var refreshShiftYTotal=0f
+  val oldLinks=links.associateBy{key(it.a,it.b)}; val replacementIds=mutableMapOf<Long,Long>(); val moved=mutableListOf<OpenParticle>(); var exited=0; var replaced=0; var refreshed=if(globalRefresh)particles.size else 0; var boundaryReplacements=0; var boundaryExitReplacements=0; var ageReplacements=0; var refreshShiftTotal=0f; var refreshShiftXTotal=0f; var refreshShiftYTotal=0f
   // Existing links also exert a local spring-like restoring force. Each link keeps
   // the distance at which it formed; this is not a global anchor or W-shape lock.
   val linkForces=mutableMapOf<Long,Pair<Float,Float>>()
@@ -74,7 +74,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
    val refreshedX=(nx+refreshX).coerceIn(-.98f,.98f)
    val refreshedY=(ny+refreshY).coerceIn(-.98f,.98f)
    val shouldRenew=globalRefresh&&random.nextFloat()<.025f
-   if(shouldRenew&&moved.size<capacity){ val dxr=refreshedX-p.x; val dyr=refreshedY-p.y; refreshShiftTotal+=kotlin.math.sqrt(dxr*dxr+dyr*dyr); refreshShiftXTotal+=dxr; refreshShiftYTotal+=dyr; val fresh=particle(refreshedX,refreshedY,(p.energy*.35f).coerceAtLeast(.15f)).copy(vx=vx,vy=vy,age=0f); replacementIds[p.id]=fresh.id; moved+=fresh; replaced++; refreshed++ }
+   if(shouldRenew&&moved.size<capacity){ val dxr=refreshedX-p.x; val dyr=refreshedY-p.y; refreshShiftTotal+=kotlin.math.sqrt(dxr*dxr+dyr*dyr); refreshShiftXTotal+=dxr; refreshShiftYTotal+=dyr; val fresh=particle(refreshedX,refreshedY,(p.energy*.35f).coerceAtLeast(.15f)).copy(vx=vx,vy=vy,age=0f); replacementIds[p.id]=fresh.id; moved+=fresh; replaced++ }
    else if(kotlin.math.abs(nx)>1.02f||kotlin.math.abs(ny)>1.02f||(refreshEnabled&&p.age>42f)){
     exited++
     if(sourcesOn&&refreshEnabled&&moved.size<capacity){
