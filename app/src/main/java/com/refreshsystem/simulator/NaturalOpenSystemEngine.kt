@@ -97,6 +97,28 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
    else moved+=p.copy(x=refreshedX,y=refreshedY,vx=vx*(if(storedEnergy>.02f).985f else .98f),vy=vy*(if(storedEnergy>.02f).985f else .98f),energy=(p.energy+drive*.012f*dt).coerceAtMost(1.5f),age=p.age+dt)
    refreshShiftTotal+=kotlin.math.sqrt(refreshX*refreshX+refreshY*refreshY);refreshShiftXTotal+=refreshX;refreshShiftYTotal+=refreshY
   }
+  // A fast, paired refresh transaction also exchanges one edge particle
+  // at a controlled cadence. The outgoing particle is removed from the live
+  // structure now; its replacement starts outside and must travel inward.
+  if(sourcesOn&&refreshEnabled){
+   exchangeAccumulator+=dt*refreshRate
+   while(exchangeAccumulator>=.18f&&moved.isNotEmpty()){
+    exchangeAccumulator-=.18f
+    val center=centroid(moved)?: (0f to 0f)
+    val departing=moved.maxByOrNull{p->
+     val dx=p.x-center.first;val dy=p.y-center.second
+     dx*dx+dy*dy
+    }?:break
+    moved.removeAll{it.id==departing.id}
+    val dx=departing.x-center.first;val dy=departing.y-center.second
+    val length=kotlin.math.sqrt(dx*dx+dy*dy).coerceAtLeast(.0001f)
+    val nx=dx/length;val ny=dy/length
+    lastOutgoingParticles=(lastOutgoingParticles+departing.copy(
+     vx=nx*1.8f,vy=ny*1.8f,age=0f
+    )).takeLast(96)
+    exited++;boundaryExitReplacements++
+   }
+  }
   // Inflow is paired with physical outflow below. Removing the separate
   // stochastic source prevents arrivals from accumulating faster than exits.
   // Paired exchange: every physical boundary exit launches one external
