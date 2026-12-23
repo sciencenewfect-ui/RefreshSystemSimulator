@@ -7,18 +7,18 @@ data class OpenLink(val a:Long,val b:Long,val restLength:Float=.028f)
 data class BrokenLinkVisual(val ax:Float,val ay:Float,val bx:Float,val by:Float)
 data class OpenMetrics(val inside:Int=0,val links:Int=0,val clusters:Int=0,val largestPattern:Int=0,val patternChange:Float=0f,val entered:Int=0,val exited:Int=0,val localReplacements:Int=0,val refreshedPercent:Float=0f,val averageRefreshShift:Float=0f,val patternCenterX:Float=0f,val patternCenterY:Float=0f,val patternCenterShift:Float=0f,val patternWidth:Float=0f,val patternHeight:Float=0f,val centerDriftFromReference:Float=0f,val patternRadiusOfGyration:Float=0f,val patternShapeChangePercent:Float=0f,val systemCenterX:Float=0f,val systemCenterY:Float=0f,val systemDisplacementFromPlaceCenter:Float=0f,val systemCenterMovementPerStep:Float=0f,val internalRearrangementPerStep:Float=0f,val wholeSystemShapeChangePercent:Float=0f,val energyAdded:Float=0f,val energyLost:Float=0f,val storedEnergy:Float=0f,val seconds:Float=0f,val averageRefreshShiftX:Float=0f,val averageRefreshShiftY:Float=0f,val occupiedCellsRetainedPercent:Float=0f,val occupiedRegionRenewalPercent:Float=0f,val occupiedCellsAdded:Int=0,val occupiedCellsVacated:Int=0,val occupiedRegionShift:Float=0f,val patternSimilarityPercent:Float=0f,val initialPatternSimilarityPercent:Float=0f,val initialSimilarityAverage:Float=0f,val initialSimilarityMinimum:Float=0f,val initialSimilarityMaximum:Float=0f,val initialSimilarityLast10sAverage:Float=0f,val initialSimilarityLast10sMinimum:Float=0f,val initialSimilarityLast10sMaximum:Float=0f,val fixedPlaceSimilarityPercent:Float=0f,val brokenLinksThisStep:Int=0,val newLinksThisStep:Int=0,val refreshedLinkBreaksThisStep:Int=0,val totalBrokenLinks:Long=0L,val totalNewLinks:Long=0L,val boundaryZoneParticles:Int=0,val boundaryReplacementsThisStep:Int=0,val boundaryExitReplacementsThisStep:Int=0,val ageReplacementsThisStep:Int=0,val particlesWithLinks:Int=0,val linkedParticlePercent:Float=0f,val oldLinkRetentionPercent:Float=0f,val activeSpringPotential:Float=0f,val brokenSpringPotentialThisStep:Float=0f,val formedSpringPotentialThisStep:Float=0f,val kineticEnergy:Float=0f,val mechanicalEnergy:Float=0f,val eligibleLinkCandidatesThisStep:Int=0,val linksBrokenByParticleRefreshThisStep:Int=0,val linksBrokenByDistanceThisStep:Int=0,val averageBrokenLinkDistanceThisStep:Float=0f,val maxBrokenLinkDistanceThisStep:Float=0f,val refreshEnabled:Boolean=true,val refreshAccumulatorValue:Float=0f,val refreshCursorIndex:Int=0,val totalLocalRefreshes:Long=0L,val totalAllReplacements:Long=0L,val wholeSystemWidth:Float=0f,val wholeSystemHeight:Float=0f,val wholeSystemAspectRatio:Float=0f,val largestPatternAspectRatio:Float=0f,val incomingTransitCount:Int=0,val outgoingTransitCount:Int=0,val entryExitDifferenceThisStep:Int=0,val cumulativeEntries:Long=0L,val cumulativeExits:Long=0L,val exchangeEvents:Long=0L)
 data class OpenHistoryPoint(val seconds:Float,val allCenterDistance:Float,val largestGroupSize:Int,val patternRadius:Float,val patternCenterX:Float,val patternCenterY:Float,val patternWidth:Float,val patternHeight:Float,val membershipChange:Float,val shapeChangePercent:Float,val patternSimilarityPercent:Float=0f,val initialPatternSimilarityPercent:Float=0f,val fixedPlaceSimilarityPercent:Float=0f)
-data class OpenSnapshot(val particles:List<OpenParticle>,val links:List<OpenLink>,val metrics:OpenMetrics,val sourcesOn:Boolean,val history:List<OpenHistoryPoint>,val largestGroupIds:Set<Long>,val newLinksThisStep:List<OpenLink> = emptyList(),val brokenLinksVisualThisStep:List<BrokenLinkVisual> = emptyList(),val outgoingParticlesThisStep:List<OpenParticle> = emptyList(),val incomingParticlesThisStep:List<OpenParticle> = emptyList())
+data class OpenSnapshot(val particles:List<OpenParticle>,val links:List<OpenLink>,val metrics:OpenMetrics,val sourcesOn:Boolean,val history:List<OpenHistoryPoint>,val largestGroupIds:Set<Long>,val newLinksThisStep:List<OpenLink> = emptyList(),val brokenLinksVisualThisStep:List<BrokenLinkVisual> = emptyList(),val outgoingParticlesThisStep:List<OpenParticle> = emptyList(),val incomingParticlesThisStep:List<OpenParticle> = emptyList(),val boundaryReservoirParticles:List<OpenParticle> = emptyList())
 
 /** Exploratory open-system toy model. The observation window imposes no target pattern. */
 class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
  private val random=Random(seed); private val particles=mutableListOf<OpenParticle>(); private val links=mutableListOf<OpenLink>()
- private var nextId=1L; private var refreshAccumulator=0f; private var lastExchangeEntered=0; private var lastExchangeExited=0; private var lastExchangeTime=0f; private var cumulativeEntries=0L; private var cumulativeExits=0L; private var exchangeEvents=0L; private var driftX=0f; private var driftY=0f; private var referenceCenterX=0f; private var referenceCenterY=0f; private var sourcesOn=true; private var refreshEnabled=true; private var refreshSpeedMultiplier=1f; private var seconds=0f; private var storedEnergy=45f; private var metrics=OpenMetrics(); private val history=mutableListOf<OpenHistoryPoint>(); private var nextHistoryAt=0f; private var totalBrokenLinks=0L; private var totalNewLinks=0L; private var totalLocalRefreshes=0L; private var totalAllReplacements=0L; private var lastNewLinks=emptyList<OpenLink>(); private var lastBrokenLinkVisuals=emptyList<BrokenLinkVisual>(); private var lastOutgoingParticles=emptyList<OpenParticle>(); private var lastIncomingParticles=emptyList<OpenParticle>(); private var initialPatternCells:Set<Int> = emptySet(); private var initialFixedPlaceCells:Set<Int> = emptySet()
+ private var nextId=1L; private var refreshAccumulator=0f; private var lastExchangeEntered=0; private var lastExchangeExited=0; private var lastExchangeTime=0f; private var cumulativeEntries=0L; private var cumulativeExits=0L; private var exchangeEvents=0L; private var driftX=0f; private var driftY=0f; private var referenceCenterX=0f; private var referenceCenterY=0f; private var sourcesOn=true; private var refreshEnabled=true; private var refreshSpeedMultiplier=1f; private var seconds=0f; private var storedEnergy=45f; private var metrics=OpenMetrics(); private val history=mutableListOf<OpenHistoryPoint>(); private var nextHistoryAt=0f; private var totalBrokenLinks=0L; private var totalNewLinks=0L; private var totalLocalRefreshes=0L; private var totalAllReplacements=0L; private var lastNewLinks=emptyList<OpenLink>(); private var lastBrokenLinkVisuals=emptyList<BrokenLinkVisual>(); private var lastOutgoingParticles=emptyList<OpenParticle>(); private var lastIncomingParticles=emptyList<OpenParticle>(); private val boundaryReservoir=mutableListOf<OpenParticle>(); private var initialPatternCells:Set<Int> = emptySet(); private var initialFixedPlaceCells:Set<Int> = emptySet()
  init { initializePopulation(); initialPatternCells=normalizedPatternCells(particles); initialFixedPlaceCells=occupiedCells(particles); referenceCenterX=0f; referenceCenterY=0f }
  fun setSources(on:Boolean){sourcesOn=on}
  fun setRefreshEnabled(on:Boolean){refreshEnabled=on}
  fun setRefreshSpeed(multiplier:Float){refreshSpeedMultiplier=multiplier.coerceIn(.25f,3.75f)}
- fun reset(){particles.clear();links.clear();history.clear();nextHistoryAt=0f;nextId=1L;refreshAccumulator=0f;lastExchangeEntered=0;lastExchangeExited=0;lastExchangeTime=0f;cumulativeEntries=0L;cumulativeExits=0L;exchangeEvents=0L;refreshSpeedMultiplier=1f;driftX=0f;driftY=0f;seconds=0f;storedEnergy=45f;sourcesOn=true;refreshEnabled=true;totalBrokenLinks=0L;totalNewLinks=0L;totalLocalRefreshes=0L;totalAllReplacements=0L;lastNewLinks=emptyList();lastBrokenLinkVisuals=emptyList();lastOutgoingParticles=emptyList();lastIncomingParticles=emptyList();initializePopulation();initialPatternCells=normalizedPatternCells(particles);initialFixedPlaceCells=occupiedCells(particles);referenceCenterX=0f;referenceCenterY=0f;val ids=particles.map{it.id};val groups=components(ids,links);val initialLargest=largest(ids,links);val initialGroup=particles.filter{it.id in initialLargest};val initialCenter=centroid(particles);val groupCenter=centroid(initialGroup);metrics=OpenMetrics(inside=particles.size,links=links.size,clusters=groups.size,largestPattern=initialLargest.size,patternWidth=if(initialGroup.isEmpty())0f else initialGroup.maxOf{it.x}-initialGroup.minOf{it.x},patternHeight=if(initialGroup.isEmpty())0f else initialGroup.maxOf{it.y}-initialGroup.minOf{it.y},patternCenterX=groupCenter?.first?:0f,patternCenterY=groupCenter?.second?:0f,systemCenterX=initialCenter?.first?:0f,systemCenterY=initialCenter?.second?:0f,systemDisplacementFromPlaceCenter=if(initialCenter==null)0f else kotlin.math.sqrt(initialCenter.first*initialCenter.first+initialCenter.second*initialCenter.second),storedEnergy=storedEnergy,seconds=0f,patternSimilarityPercent=100f,initialPatternSimilarityPercent=100f)}
- fun snapshot()=OpenSnapshot(particles.toList(),links.toList(),metrics,sourcesOn,history.toList(),largest(particles.map{it.id},links),lastNewLinks,lastBrokenLinkVisuals,lastOutgoingParticles,lastIncomingParticles)
+ fun reset(){particles.clear();links.clear();history.clear();nextHistoryAt=0f;nextId=1L;refreshAccumulator=0f;lastExchangeEntered=0;lastExchangeExited=0;lastExchangeTime=0f;cumulativeEntries=0L;cumulativeExits=0L;exchangeEvents=0L;refreshSpeedMultiplier=1f;driftX=0f;driftY=0f;seconds=0f;storedEnergy=45f;sourcesOn=true;refreshEnabled=true;totalBrokenLinks=0L;totalNewLinks=0L;totalLocalRefreshes=0L;totalAllReplacements=0L;lastNewLinks=emptyList();lastBrokenLinkVisuals=emptyList();lastOutgoingParticles=emptyList();lastIncomingParticles=emptyList();boundaryReservoir.clear();initializePopulation();initialPatternCells=normalizedPatternCells(particles);initialFixedPlaceCells=occupiedCells(particles);referenceCenterX=0f;referenceCenterY=0f;val ids=particles.map{it.id};val groups=components(ids,links);val initialLargest=largest(ids,links);val initialGroup=particles.filter{it.id in initialLargest};val initialCenter=centroid(particles);val groupCenter=centroid(initialGroup);metrics=OpenMetrics(inside=particles.size,links=links.size,clusters=groups.size,largestPattern=initialLargest.size,patternWidth=if(initialGroup.isEmpty())0f else initialGroup.maxOf{it.x}-initialGroup.minOf{it.x},patternHeight=if(initialGroup.isEmpty())0f else initialGroup.maxOf{it.y}-initialGroup.minOf{it.y},patternCenterX=groupCenter?.first?:0f,patternCenterY=groupCenter?.second?:0f,systemCenterX=initialCenter?.first?:0f,systemCenterY=initialCenter?.second?:0f,systemDisplacementFromPlaceCenter=if(initialCenter==null)0f else kotlin.math.sqrt(initialCenter.first*initialCenter.first+initialCenter.second*initialCenter.second),storedEnergy=storedEnergy,seconds=0f,patternSimilarityPercent=100f,initialPatternSimilarityPercent=100f)}
+ fun snapshot()=OpenSnapshot(particles.toList(),links.toList(),metrics,sourcesOn,history.toList(),largest(particles.map{it.id},links),lastNewLinks,lastBrokenLinkVisuals,lastOutgoingParticles,lastIncomingParticles,boundaryReservoir.toList())
  fun step(rawDt:Float):OpenSnapshot {
   val frameDt=rawDt.coerceIn(0f,.016f); val dt=(frameDt*refreshSpeedMultiplier).coerceIn(0f,.06f); if(dt<=0f)return snapshot(); seconds+=dt
   // Speed control scales the time of the complete coupled simulation transaction.
@@ -87,10 +87,8 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
    moved+=p.copy(x=refreshedX,y=refreshedY,vx=vx*(if(storedEnergy>.02f).985f else .98f),vy=vy*(if(storedEnergy>.02f).985f else .98f),energy=(p.energy+drive*.012f*dt).coerceAtMost(1.5f),age=p.age+dt)
    refreshShiftTotal+=kotlin.math.sqrt(refreshX*refreshX+refreshY*refreshY);refreshShiftXTotal+=refreshX;refreshShiftYTotal+=refreshY
   }
-  // One shared exchange clock defines a single Refresh Cycle. Each cycle
-  // commits exactly one natural local outflow and one independently located
-  // inflow together. Equal counts are a deliberate conservation condition;
-  // locations and particle identities remain emergent.
+  // A single atomic refresh exchange: one active particle exits and one enters.
+  // Departing matter is stored in the boundary reservoir; entry uses that stock first.
   if(refreshEnabled&&sourcesOn&&storedEnergy>.05f){
    refreshAccumulator+=refreshRate*dt
    while(refreshAccumulator>=1f){
@@ -98,74 +96,48 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
     if(moved.isNotEmpty()){
      val candidates=moved.map{p->
       val incident=links.filter{it.a==p.id||it.b==p.id}
-      val coordination=incident.size
       val strain=incident.mapNotNull{link->
        val other=moved.firstOrNull{it.id==if(link.a==p.id)link.b else link.a}
        other?.let{q->val dx=q.x-p.x;val dy=q.y-p.y;kotlin.math.abs(kotlin.math.sqrt(dx*dx+dy*dy)-link.restLength)}
       }.sum()
-      p to (coordination*0.10f-strain)
+      p to (incident.size*.10f-strain)
      }
-     val weakest=candidates.minByOrNull{it.second}?.first
-     if(weakest!=null){
-      // Transfer part of the departing particle's momentum through its
-      // existing local bonds before removal. This is the exchange impulse:
-      // it propagates through the connected structure, not through a global
-      // shape anchor.
-      val bondedNeighbours=links.filter{it.a==weakest.id||it.b==weakest.id}
-       .mapNotNull{link->moved.firstOrNull{it.id==if(link.a==weakest.id)link.b else link.a}}
-      val center=centroid(moved)
-      val dx=weakest.x-(center?.first?:0f);val dy=weakest.y-(center?.second?:0f)
-      val d=kotlin.math.sqrt(dx*dx+dy*dy).coerceAtLeast(.0001f)
-      val impulseX=dx/d*.018f
-      val impulseY=dy/d*.018f
-      bondedNeighbours.forEach{neighbour->
-       val index=moved.indexOfFirst{it.id==neighbour.id}
-       if(index>=0){val q=moved[index];moved[index]=q.copy(vx=(q.vx+impulseX).coerceIn(-.55f,.55f),vy=(q.vy+impulseY).coerceIn(-.18f,.18f))}
+     val departing=candidates.minByOrNull{it.second}?.first
+     if(departing!=null){
+      val reservoirCandidate=boundaryReservoir.minByOrNull{q->
+       val dx=q.x-departing.x;val dy=q.y-departing.y;dx*dx+dy*dy
       }
-      moved.removeAll{it.id==weakest.id}
-      val outgoing=weakest.copy(vx=dx/d*.75f,vy=dy/d*.75f,age=0f)
+      val center=centroid(moved)
+      val dx=departing.x-(center?.first?:0f);val dy=departing.y-(center?.second?:0f)
+      val length=kotlin.math.sqrt(dx*dx+dy*dy).coerceAtLeast(.0001f)
+      val edgeX=(departing.x/ maxOf(kotlin.math.abs(departing.x),kotlin.math.abs(departing.y),.0001f))*.88f
+      val edgeY=(departing.y/ maxOf(kotlin.math.abs(departing.x),kotlin.math.abs(departing.y),.0001f))*.88f
+      moved.removeAll{it.id==departing.id}
+      val outgoing=departing.copy(x=edgeX,y=edgeY,vx=dx/length*.75f,vy=dy/length*.75f,age=0f)
       lastOutgoingParticles=listOf(outgoing)
+      // A small natural fraction can pass beyond the outer observation boundary.
+      if(random.nextFloat()>=.08f)boundaryReservoir.add(outgoing)
       exited=1
+      val incoming=if(reservoirCandidate!=null){
+       boundaryReservoir.removeAll{it.id==reservoirCandidate.id}
+       reservoirCandidate.copy(vx=-reservoirCandidate.x*.12f,vy=-reservoirCandidate.y*.12f,age=0f)
+      }else{
+       // If the internal reserve is empty, admit fresh matter from outside the square.
+       val side=random.nextInt(4)
+       val along=(random.nextFloat()-.5f)*1.55f
+       val x=when(side){0->-1.12f;1->1.12f;else->along}
+       val y=when(side){2->-1.12f;3->1.12f;else->along}
+       val targetX=x.coerceIn(-.82f,.82f);val targetY=y.coerceIn(-.82f,.82f)
+       val vx=targetX-x;val vy=targetY-y;val vlen=kotlin.math.sqrt(vx*vx+vy*vy).coerceAtLeast(.0001f)
+       particle(x,y,.4f).copy(vx=vx/vlen*.16f,vy=vy/vlen*.16f,age=0f)
+      }
+      moved+=incoming
+      lastIncomingParticles=(lastIncomingParticles+incoming).takeLast(96)
+      entered=1
+      boundaryReplacements=1
+      lastExchangeExited=1;lastExchangeEntered=1;lastExchangeTime=seconds
+      cumulativeExits++;cumulativeEntries++;exchangeEvents++
      }
-    }
-    // Inflow is guaranteed to participate in this same event, but its
-    // count/location are independent of outflow and chosen from open sites.
-    val entryCount=1+random.nextInt(3)
-    repeat(entryCount){
-     val sites=(0 until 16).map{index->
-      val side=index/4
-      val along=-.9f+(index%4)*.6f
-      val x=when(side){0->-.995f;1->.995f;else->along}
-      val y=when(side){2->-.995f;3->.995f;else->along}
-      val nearby=moved.count{p->val dx=p.x-x;val dy=p.y-y;dx*dx+dy*dy<.14f*.14f}
-      Triple(x,y,nearby)
-     }
-     val best=sites.minByOrNull{it.third}!!
-     val x=best.first+(random.nextFloat()-.5f)*.035f
-     val y=best.second+(random.nextFloat()-.5f)*.035f
-     // New matter enters at a naturally selected low-occupancy boundary
-     // site, then responds to the nearest existing local structure rather
-     // than being pulled toward a fixed global center.
-     val nearest=moved.minByOrNull{p->val dx=p.x-x;val dy=p.y-y;dx*dx+dy*dy}
-     val towardX=nearest?.let{it.x-x}?:0f
-     val towardY=nearest?.let{it.y-y}?:0f
-     val towardLength=kotlin.math.sqrt(towardX*towardX+towardY*towardY).coerceAtLeast(.0001f)
-     val incoming=particle(x,y,.4f)
-      .copy(vx=towardX/towardLength*.12f+(random.nextFloat()-.5f)*.025f,vy=towardY/towardLength*.12f+(random.nextFloat()-.5f)*.025f,age=0f)
-     moved+=incoming
-     lastIncomingParticles=(lastIncomingParticles+incoming).takeLast(96)
-     entered++
-     boundaryReplacements++
-    }
-    // Publish the completed atomic event until the next event occurs. This
-    // avoids showing zero on ordinary animation frames between refresh cycles.
-    if(exited==1&&entered==1){
-     lastExchangeExited=exited
-     lastExchangeEntered=entered
-     lastExchangeTime=seconds
-     cumulativeExits+=exited.toLong()
-     cumulativeEntries+=entered.toLong()
-     exchangeEvents++
     }
    }
   }
