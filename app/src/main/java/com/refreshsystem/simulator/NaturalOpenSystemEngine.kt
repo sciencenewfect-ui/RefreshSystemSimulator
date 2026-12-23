@@ -66,12 +66,12 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
    val force=localForces[p.id]?: (0f to 0f);val bondForce=linkForces[p.id]?: (0f to 0f)
    val vx=(p.vx+(force.first+bondForce.first)*dt+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.18f,.18f)
    val vy=(p.vy+(force.second+bondForce.second)*dt+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.18f,.18f)
-   // Refresh-driven microscopic motion: each transaction gives every
-   // particle an independent local displacement. Its magnitude scales with
-   // refresh rate and elapsed time; there is no fixed-frequency travelling wave.
-   val microStep=(.012f*refreshRate*dt).coerceAtLeast(0f)
-   val vibrationX=(random.nextFloat()-.5f)*microStep
-   val vibrationY=(random.nextFloat()-.5f)*microStep
+   // Restore the visible travelling refresh wave requested for this lab:
+   // phase progresses along the particle sequence from one end of the pattern
+   // to the other. Frequency is coupled to the whole-system refresh rate.
+   val wavePhase=seconds*2f*3.14159265f*(5.625f*refreshRate)+p.id.toFloat()*.73f
+   val vibrationX=.0035f*kotlin.math.sin(wavePhase)
+   val vibrationY=.0035f*kotlin.math.cos(wavePhase*1.07f)
    val nx=p.x+(vx+driftX)*dt+vibrationX
    val ny=p.y+(vy+driftY)*dt+vibrationY
    val refreshAngle=random.nextFloat()*6.2831855f
