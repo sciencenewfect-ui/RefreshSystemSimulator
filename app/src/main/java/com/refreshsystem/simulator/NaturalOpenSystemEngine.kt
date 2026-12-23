@@ -85,113 +85,35 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
     exited++
     val crossedX=kotlin.math.abs(nx)>1.02f
     val crossedY=kotlin.math.abs(ny)>1.02f
-    // Record the actual boundary-crossing point and continue the same particle
-    // outward in the transit zone. Outflow is not conditional on source toggle.
-    val outX=if(crossedX) if(nx>0f)1f else -1f else 0f
-    val outY=if(!crossedX&&crossedY) if(ny>0f)1f else -1f else 0f
-    val exitX=if(crossedX) (if(nx>0f)1.02f else -1.02f) else nx.coerceIn(-1.02f,1.02f)
-    val exitY=if(!crossedX&&crossedY) (if(ny>0f)1.02f else -1.02f) else ny.coerceIn(-1.02f,1.02f)
+    val sideX=if(nx>0f)1f else -1f
+    val sideY=if(ny>0f)1f else -1f
+    val outX=if(crossedX)sideX else 0f
+    val outY=if(!crossedX&&crossedY)sideY else 0f
+    val exitX=if(crossedX)sideX*1.02f else nx.coerceIn(-1.02f,1.02f)
+    val exitY=if(!crossedX&&crossedY)sideY*1.02f else ny.coerceIn(-1.02f,1.02f)
     lastOutgoingParticles=(lastOutgoingParticles+p.copy(x=exitX,y=exitY,vx=outX*maxOf(kotlin.math.abs(vx),.72f),vy=outY*maxOf(kotlin.math.abs(vy),.72f),age=0f)).takeLast(96)
+    // Atomic refresh exchange: the outgoing particle leaves and its paired
+    // replacement enters at the same boundary location in this same step.
+    // It is born just inside the boundary, so population does not dip while
+    // an unrelated transit particle searches for a neighbour.
+    val inwardX=if(crossedX)-sideX else 0f
+    val inwardY=if(!crossedX&&crossedY)-sideY else 0f
+    val entry=particle((exitX+inwardX*.012f).coerceIn(-.995f,.995f),(exitY+inwardY*.012f).coerceIn(-.995f,.995f),.4f)
+    val entryParticle=entry.copy(vx=inwardX*.22f,vy=inwardY*.22f,age=0f)
+    moved+=entryParticle
+    lastIncomingParticles=(lastIncomingParticles+entryParticle).takeLast(96)
+    entered++
     boundaryExitReplacements++
    }
    else moved+=p.copy(x=refreshedX,y=refreshedY,vx=vx*(if(storedEnergy>.02f).985f else .98f),vy=vy*(if(storedEnergy>.02f).985f else .98f),energy=(p.energy+drive*.012f*dt).coerceAtMost(1.5f),age=p.age+dt)
    refreshShiftTotal+=kotlin.math.sqrt(refreshX*refreshX+refreshY*refreshY);refreshShiftXTotal+=refreshX;refreshShiftYTotal+=refreshY
   }
-  // A fast, paired refresh transaction also exchanges one edge particle
-  // at a controlled cadence. The outgoing particle is removed from the live
-  // structure now; its replacement starts outside and must travel inward.
-  if(sourcesOn&&refreshEnabled){
-   exchangeAccumulator+=dt*refreshRate
-   while(exchangeAccumulator>=.18f&&moved.isNotEmpty()){
-    exchangeAccumulator-=.18f
-    val center=centroid(moved)?: (0f to 0f)
-    val departing=moved.maxByOrNull{p->
-     val dx=p.x-center.first;val dy=p.y-center.second
-     dx*dx+dy*dy
-    }?:break
-    moved.removeAll{it.id==departing.id}
-    val dx=departing.x-center.first;val dy=departing.y-center.second
-    val length=kotlin.math.sqrt(dx*dx+dy*dy).coerceAtLeast(.0001f)
-    val nx=dx/length;val ny=dy/length
-    lastOutgoingParticles=(lastOutgoingParticles+departing.copy(
-     vx=nx*1.8f,vy=ny*1.8f,age=0f
-    )).takeLast(96)
-    exited++;boundaryExitReplacements++
-   }
-  }
-  // Inflow is paired with physical outflow below. Removing the separate
-  // stochastic source prevents arrivals from accumulating faster than exits.
-  // Paired exchange: every physical boundary exit launches one external
-  // incoming particle in the same refresh transaction. The incoming particle
-  // still has to travel across the boundary and reach a real neighbour before
-  // admission; this couples the two processes without teleporting it inside.
-  if(sourcesOn&&refreshEnabled&&boundaryExitReplacements>0){
-   repeat(boundaryExitReplacements.coerceAtMost(12)){
-    // Keep the total live-plus-transit population bounded by the experiment's
-    // capacity. Every exit can launch one matching arrival, never an extra
-    // independent inflow stream.
-    if(lastIncomingParticles.size>=capacity||moved.size+lastIncomingParticles.size>=capacity) return@repeat
-    val side=random.nextInt(4)
-    val tangent=(random.nextFloat()*1.5f)-.75f
-    val speed=1.15f*refreshRate.coerceIn(.25f,3.75f)
-    val incoming=when(side){
-     0->particle(-1.18f,tangent,.4f).copy(vx=speed,vy=0f,age=0f)
-     1->particle(1.18f,tangent,.4f).copy(vx=-speed,vy=0f,age=0f)
-     2->particle(tangent,-1.18f,.4f).copy(vx=0f,vy=speed,age=0f)
-     else->particle(tangent,1.18f,.4f).copy(vx=0f,vy=-speed,age=0f)
-    }
-    lastIncomingParticles=lastIncomingParticles+incoming
-   }
-  }
-  // No clock-driven exchange: entry and exit are independent boundary flows.
-  var entered=replaced
-  totalLocalRefreshes+=refreshed.toLong(); totalAllReplacements+=replaced.toLong()
-  // One global refresh event updates every particle in the same transaction. A small stochastic subset is renewed locally; boundary and age exits remain separate matter-flow events.
-  // Advance transit objects independently. Incoming matter joins the system
-  // only after physically crossing the boundary; until then it remains purple outside.
-  val advancedIncoming=lastIncomingParticles.map{p->
-   // Incoming matter keeps its visible identity after crossing the boundary.
-   // Its path is guided by the nearest live particle, so it can reach the
-   // structure instead of being admitted and stranded along the outer edge.
-   val target=moved.minByOrNull{q->(q.x-p.x)*(q.x-p.x)+(q.y-p.y)*(q.y-p.y)}
-   if(target==null)p.copy(x=p.x+p.vx*dt,y=p.y+p.vy*dt,age=p.age+dt)
-   else{
-    // Follow the nearest real live particle. This brings incoming matter
-    // to an actual boundary/edge neighbour instead of steering every arrival
-    // toward the pattern centroid, where it could hover without joining.
-    val dx=target.x-p.x;val dy=target.y-p.y
-    val d=kotlin.math.sqrt(dx*dx+dy*dy).coerceAtLeast(.0001f)
-    // dt already carries the shared Speed Controller multiplier; do not
-    // multiply velocity by it a second time (that made high-speed runs unstable).
-    val travelSpeed=1.65f
-    val vx=(p.vx*.12f+dx/d*travelSpeed*.88f).coerceIn(-2.8f,2.8f)
-    val vy=(p.vy*.12f+dy/d*travelSpeed*.88f).coerceIn(-2.8f,2.8f)
-    p.copy(x=p.x+vx*dt,y=p.y+vy*dt,vx=vx,vy=vy,age=p.age+dt)
-   }
-  }
-  // Detect an encounter along the complete transit segment, not only at
-  // its final point. At high speed a particle can cross a neighbour's capture
-  // radius between frames; endpoint-only testing made it pass through forever.
-  val incomingById=lastIncomingParticles.associateBy{it.id}
-  val admitted=advancedIncoming.mapNotNull{p->
-   val from=incomingById[p.id]?:p
-   val sx=p.x-from.x;val sy=p.y-from.y
-   val encounter=moved.mapNotNull{q->
-    val length2=sx*sx+sy*sy
-    val t=if(length2<1e-10f)0f else (((q.x-from.x)*sx+(q.y-from.y)*sy)/length2).coerceIn(0f,1f)
-    val hx=from.x+sx*t;val hy=from.y+sy*t
-    val dx=q.x-hx;val dy=q.y-hy
-    if(dx*dx+dy*dy<=.085f*.085f&&kotlin.math.abs(hx)<=1f&&kotlin.math.abs(hy)<=1f) Triple(t,hx,hy) else null
-   }.minByOrNull{it.first}
-   encounter?.let{p.copy(x=it.second,y=it.third)}
-  }
-  val admittedIds=admitted.map{it.id}.toSet()
-  // Keep an incoming particle visible while it completes its outside-to-inside
-  // journey. A slow approach must not silently delete the particle before it
-  // reaches the live structure and can form real neighbour links.
-  lastIncomingParticles=advancedIncoming.filter{it.age<30f&&kotlin.math.abs(it.x)<=1.28f&&kotlin.math.abs(it.y)<=1.28f&&it.id !in admittedIds}
-  moved+=admitted
-  entered=admitted.size
+  // Every physical exit above already creates its paired entry in this same step.
+  // Do not run a second independent edge-exchange stream here.
+  // Entry and exit are atomic: each exit has already inserted one replacement.
+  // New paired entries are already live at the boundary. Keep their purple
+  // marker for this frame only; they are not a delayed, unmatched inflow queue.
+  lastIncomingParticles=lastIncomingParticles.filter{p->moved.any{it.id==p.id}}
   lastOutgoingParticles=lastOutgoingParticles.map{p->p.copy(x=p.x+p.vx*dt,y=p.y+p.vy*dt,age=p.age+dt)}
    .filter{it.age<6.0f&&kotlin.math.abs(it.x)<=1.28f&&kotlin.math.abs(it.y)<=1.28f}
   particles.clear();particles.addAll(moved)
