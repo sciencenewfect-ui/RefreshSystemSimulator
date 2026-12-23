@@ -110,7 +110,9 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
   // Open-boundary reservoir: independent stochastic inflow, sampled every
   // refresh step. The probability scales with elapsed time and refresh rate,
   // so there is no fixed N-second spawn timer or one-to-one exit replacement.
-  if(sourcesOn&&refreshEnabled&&moved.size<capacity){
+  if(sourcesOn&&refreshEnabled){
+   // Capacity is the initial population, not a hard ceiling: an open system
+   // may temporarily gain or lose particles as boundary fluxes compete.
    val inflowHazard=0.65f*refreshRate
    val inflowProbability=(1f-kotlin.math.exp(-inflowHazard*dt)).coerceIn(0f,1f)
    if(random.nextFloat()<inflowProbability){
