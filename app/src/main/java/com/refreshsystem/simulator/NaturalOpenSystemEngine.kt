@@ -249,8 +249,12 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
     .firstOrNull()?.let{(candidate,distance)->availableCandidates+=endpointId to OpenLink(endpointId,candidate.id,distance)}
   }
   eligibleCandidatesThisStep=availableCandidates.size
+  // Permit limited local redundancy: a particle may have up to four
+  // neighbours, but links are still formed only when a broken endpoint finds
+  // an actually nearby, unlinked particle. No target shape or fixed degree.
+  val maxLocalConnections=4
   for((endpointId,freshLink) in availableCandidates){
-   if((degree[endpointId]?:0)>=2||(degree[freshLink.b]?:0)>=2)continue
+   if((degree[endpointId]?:0)>=maxLocalConnections||(degree[freshLink.b]?:0)>=maxLocalConnections)continue
    next+=freshLink
    formedNow+=freshLink
    linked+=key(freshLink.a,freshLink.b)
