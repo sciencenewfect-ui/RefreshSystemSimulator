@@ -108,6 +108,32 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
    else moved+=p.copy(x=refreshedX,y=refreshedY,vx=vx*(if(storedEnergy>.02f).985f else .98f),vy=vy*(if(storedEnergy>.02f).985f else .98f),energy=(p.energy+drive*.012f*dt).coerceAtMost(1.5f),age=p.age+dt)
    refreshShiftTotal+=kotlin.math.sqrt(refreshX*refreshX+refreshY*refreshY);refreshShiftXTotal+=refreshX;refreshShiftYTotal+=refreshY
   }
+  // Continuous paired refresh clock: each accumulated cycle exchanges one
+  // existing system particle for a new incoming particle in this same step.
+  // No W-shape target or fixed spatial anchor is imposed.
+  if(refreshEnabled&&moved.size>2){
+   exchangeAccumulator+=refreshRate*dt
+   var exchangesThisFrame=0
+   while(exchangeAccumulator>=1f&&exchangesThisFrame<4&&moved.size>2){
+    exchangeAccumulator-=1f
+    val index=refreshCursor.mod(moved.size)
+    refreshCursor=(refreshCursor+7).mod(moved.size)
+    val departing=moved.removeAt(index)
+    val cx=moved.map{it.x}.average().toFloat()
+    val cy=moved.map{it.y}.average().toFloat()
+    var dx=departing.x-cx;var dy=departing.y-cy
+    val length=kotlin.math.sqrt(dx*dx+dy*dy)
+    if(length<.0001f){dx=1f;dy=0f}else{dx/=length;dy/=length}
+    lastOutgoingParticles=(lastOutgoingParticles+departing.copy(vx=dx*.9f,vy=dy*.9f,age=0f)).takeLast(96)
+    val incoming=particle((departing.x-dx*.006f).coerceIn(-.995f,.995f),(departing.y-dy*.006f).coerceIn(-.995f,.995f),.4f)
+    val replacement=incoming.copy(vx=-dx*.12f,vy=-dy*.12f,age=0f)
+    moved.add(index.coerceIn(0,moved.size),replacement)
+    lastIncomingParticles=lastIncomingParticles+replacement
+    replacementIds[departing.id]=replacement.id
+    entered++;exited++;replaced++;refreshed++;boundaryExitReplacements++
+    exchangesThisFrame++
+   }
+  }
   // Every physical exit above already creates its paired entry in this same step.
   // Do not run a second independent edge-exchange stream here.
   // Entry and exit are atomic: each exit has already inserted one replacement.
