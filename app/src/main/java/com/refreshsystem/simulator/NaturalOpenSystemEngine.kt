@@ -66,12 +66,13 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
    val force=localForces[p.id]?: (0f to 0f);val bondForce=linkForces[p.id]?: (0f to 0f)
    val vx=(p.vx+(force.first+bondForce.first)*dt+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.18f,.18f)
    val vy=(p.vy+(force.second+bondForce.second)*dt+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.18f,.18f)
-   // Continuous micro-vibration: every particle oscillates on every engine
-   // step; phase differs by particle, so the network is not translated as one rigid body.
-   val mixedIdPhase=((p.id*1103515245L+12345L) and 0x7fffffffL).toFloat()/2147483647f*6.2831855f
-   val vibrationPhase=seconds*2f*3.14159265f*18f+mixedIdPhase
-   val vibrationX=.0035f*kotlin.math.sin(vibrationPhase)
-   val vibrationY=.0035f*kotlin.math.sin(vibrationPhase*1.31f+mixedIdPhase*2.17f)
+   // Refresh-driven microscopic motion: each transaction gives every
+   // particle an independent local displacement. Its magnitude scales with
+   // refresh rate and elapsed time; there is no fixed-frequency travelling wave.
+   val refreshRate=3.2f
+   val microStep=(.0018f*refreshRate*dt).coerceAtLeast(0f)
+   val vibrationX=(random.nextFloat()-.5f)*microStep
+   val vibrationY=(random.nextFloat()-.5f)*microStep
    val nx=p.x+(vx+driftX)*dt+vibrationX
    val ny=p.y+(vy+driftY)*dt+vibrationY
    val refreshAngle=if(globalRefresh)random.nextFloat()*6.2831855f else 0f
@@ -113,26 +114,8 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
    else moved+=p.copy(x=refreshedX,y=refreshedY,vx=vx*(if(storedEnergy>.02f).82f else .80f),vy=vy*(if(storedEnergy>.02f).82f else .80f),energy=(p.energy+drive*.012f*dt).coerceAtMost(1.5f),age=p.age+dt)
    if(globalRefresh){refreshShiftTotal+=kotlin.math.sqrt(refreshX*refreshX+refreshY*refreshY);refreshShiftXTotal+=refreshX;refreshShiftYTotal+=refreshY}
   }
-  // Controlled continuous matter exchange: periodically release one real
-  // existing particle toward the nearest boundary and launch a new particle
-  // from the opposite outside margin. Admission happens only after crossing in.
-  if(sourcesOn&&refreshEnabled){
-   exchangeAccumulator+=dt
-   while(exchangeAccumulator>=.55f&&moved.isNotEmpty()){
-    exchangeAccumulator-=.55f
-    val index=moved.indices.maxByOrNull{idx->maxOf(kotlin.math.abs(moved[idx].x),kotlin.math.abs(moved[idx].y))}?:0
-    val leaving=moved.removeAt(index)
-    val useX=kotlin.math.abs(leaving.x)>=kotlin.math.abs(leaving.y)
-    val direction=if(useX)if(leaving.x>=0f)1f else -1f else if(leaving.y>=0f)1f else -1f
-    val speed=.72f
-    val outgoing=if(useX)leaving.copy(vx=direction*speed,vy=0f,age=0f) else leaving.copy(vx=0f,vy=direction*speed,age=0f)
-    lastOutgoingParticles=lastOutgoingParticles+outgoing
-    val incoming=if(useX)particle(-direction*1.16f,leaving.y.coerceIn(-.92f,.92f),.4f).copy(vx=direction*speed,vy=0f,age=0f)
-      else particle(leaving.x.coerceIn(-.92f,.92f),-direction*1.16f,.4f).copy(vx=0f,vy=direction*speed,age=0f)
-    lastIncomingParticles=lastIncomingParticles+incoming
-    exited++;boundaryReplacements++;boundaryExitReplacements++
-   }
-  }
+  // No clock-driven exchange: entry and exit emerge only from particle
+  // motion and boundary interaction in the same continuous refresh dynamics.
   var entered=replaced
   totalLocalRefreshes+=refreshed.toLong(); totalAllReplacements+=replaced.toLong()
   // One global refresh event updates every particle in the same transaction. A small stochastic subset is renewed locally; boundary and age exits remain separate matter-flow events.
