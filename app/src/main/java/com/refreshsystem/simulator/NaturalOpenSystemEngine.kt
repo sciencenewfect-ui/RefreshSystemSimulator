@@ -24,7 +24,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
   // Speed control scales the time of the complete coupled simulation transaction.
   // Keep the refresh impulse coefficient fixed so it is not multiplied twice.
   val refreshRate=if(refreshEnabled)3.2f else 0f; val oldParticles=particles.toList(); lastIncomingParticles=emptyList(); val oldOccupiedCells=occupiedCells(oldParticles); val oldOccupiedRegionCenter=occupiedCellCenter(oldOccupiedCells); val oldSystemCenter=centroid(particles); val oldLargest=largest(particles.map{it.id},links); val oldPatternCells=normalizedPatternCells(oldParticles); val oldCenter=centroid(particles.filter{it.id in oldLargest}); val energyIn=if(sourcesOn)2.4f*dt else 0f; storedEnergy+=energyIn
-  val oldLinks=links.associateBy{key(it.a,it.b)}; val replacementIds=mutableMapOf<Long,Long>(); val moved=mutableListOf<OpenParticle>(); var exited=0; var replaced=0; var refreshed=0; var boundaryReplacements=0; var boundaryExitReplacements=0; var ageReplacements=0; var refreshShiftTotal=0f; var refreshShiftXTotal=0f; var refreshShiftYTotal=0f
+  val oldLinks=links.associateBy{key(it.a,it.b)}; val replacementIds=mutableMapOf<Long,Long>(); val moved=mutableListOf<OpenParticle>(); var entered=0; var exited=0; var replaced=0; var refreshed=0; var boundaryReplacements=0; var boundaryExitReplacements=0; var ageReplacements=0; var refreshShiftTotal=0f; var refreshShiftXTotal=0f; var refreshShiftYTotal=0f
   // Existing links also exert a local spring-like restoring force. Each link keeps
   // the distance at which it formed; this is not a global anchor or W-shape lock.
   val linkForces=mutableMapOf<Long,Pair<Float,Float>>()
