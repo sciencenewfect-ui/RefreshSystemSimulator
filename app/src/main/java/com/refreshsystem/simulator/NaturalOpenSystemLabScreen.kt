@@ -32,10 +32,12 @@ private val NBg=Color(0xFF091321); private val NPanel=Color(0xFF142338); private
  LaunchedEffect(vibrationAudioOn){
   if(vibrationAudioOn){
    withContext(Dispatchers.IO){
-    val sampleRate=22050;val bufferSize=2048
+    val sampleRate=22050;val bufferSize=1024
     val minBuffer=AudioTrack.getMinBufferSize(sampleRate,AudioFormat.CHANNEL_OUT_MONO,AudioFormat.ENCODING_PCM_16BIT)
-    val track=AudioTrack(AudioManager.STREAM_MUSIC,sampleRate,AudioFormat.CHANNEL_OUT_MONO,AudioFormat.ENCODING_PCM_16BIT,maxOf(minBuffer,bufferSize*2),AudioTrack.MODE_STREAM)
-    val samples=ShortArray(bufferSize);var phase=0.0;var smoothedFrequency=0.0
+    if(minBuffer<=0)return@withContext
+    val track=AudioTrack(AudioManager.STREAM_MUSIC,sampleRate,AudioFormat.CHANNEL_OUT_MONO,AudioFormat.ENCODING_PCM_16BIT,maxOf(minBuffer,bufferSize*4),AudioTrack.MODE_STREAM)
+    if(track.state!=AudioTrack.STATE_INITIALIZED){track.release();return@withContext}
+    val samples=ShortArray(bufferSize);var phase=0.0;var smoothedFrequency=180.0
     try{
      track.play()
      while(isActive){
@@ -44,9 +46,11 @@ private val NBg=Color(0xFF091321); private val NPanel=Color(0xFF142338); private
       // network is committed together. Audio follows transaction cadence,
       // never particle displacement or an unrelated fixed oscillator.
       val frameDelayMs=16.0;val refreshCyclesPerSecond=if(latestRunning)latestStepsPerFrame*1000.0/frameDelayMs else 0.0
-      val targetFrequency=if(refreshCyclesPerSecond<=0.0)0.0 else refreshCyclesPerSecond.coerceIn(0.0,1800.0)
-      smoothedFrequency=smoothedFrequency*.78+targetFrequency*.22
-      val amplitude=if(targetFrequency==0.0)0.0 else 2600.0
+      // Keep the sound in the phone speaker's audible range; refresh speed
+      // changes the pitch, while a stronger signal avoids an inaudible low-level tone.
+      val targetFrequency=if(refreshCyclesPerSecond<=0.0)0.0 else (180.0+refreshCyclesPerSecond*.45).coerceIn(180.0,1000.0)
+      smoothedFrequency=smoothedFrequency*.88+targetFrequency*.12
+      val amplitude=if(targetFrequency==0.0)0.0 else 9000.0
       for(i in samples.indices){
        if(smoothedFrequency>0.0){phase+=2.0*PI*smoothedFrequency/sampleRate;if(phase>2.0*PI)phase-=2.0*PI}
        samples[i]=(sin(phase)*amplitude).toInt().toShort()
