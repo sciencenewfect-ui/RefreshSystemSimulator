@@ -190,17 +190,36 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=300) {
   return snapshot()
  }
  private fun initializePopulation(){
-  // Straight-line initial condition for the displacement/shape-change experiment.
-  // All particles begin on the same horizontal line; no W geometry is imposed.
+  // W-shaped initial condition: particles are distributed along four connected
+  // segments. This is only the starting geometry; no global W-shape lock is used.
+  // The existing local spring, repulsion, refresh and replacement rules remain active.
   val count=capacity
-  val startX=-.70f
-  val endX=.70f
-  repeat(count){i->
-   val t=if(count<=1)0f else i/(count-1).toFloat()
-   val x=startX+(endX-startX)*t
-   particles+=particle(x,0f,random.nextFloat()*.8f).copy(vx=0f,vy=0f)
+  val vertices=listOf(
+   -0.70f to 0.34f,
+   -0.35f to -0.34f,
+   0.00f to 0.34f,
+   0.35f to -0.34f,
+   0.70f to 0.34f
+  )
+  val segmentLengths=vertices.zipWithNext{a,b->
+   val dx=b.first-a.first;val dy=b.second-a.second
+   kotlin.math.sqrt(dx*dx+dy*dy)
   }
-  // Initial nearest-neighbour links form one simple open chain.
+  val totalLength=segmentLengths.sum()
+  repeat(count){i->
+   val distance=if(count<=1)0f else totalLength*i/(count-1).toFloat()
+   var remaining=distance
+   var segment=0
+   while(segment<segmentLengths.lastIndex && remaining>segmentLengths[segment]){
+    remaining-=segmentLengths[segment];segment++
+   }
+   val a=vertices[segment];val b=vertices[segment+1]
+   val t=(remaining/segmentLengths[segment].coerceAtLeast(0.000001f)).coerceIn(0f,1f)
+   val x=a.first+(b.first-a.first)*t
+   val y=a.second+(b.second-a.second)*t
+   particles+=particle(x,y,random.nextFloat()*.8f).copy(vx=0f,vy=0f)
+  }
+  // Preserve only local nearest-neighbour connectivity along the initial W path.
   for(i in 1 until particles.size){
    val a=particles[i-1];val b=particles[i]
    val dx=b.x-a.x;val dy=b.y-a.y
