@@ -90,7 +90,7 @@ private fun visibleFrameMotion(current:OpenSnapshot,previous:OpenSnapshot):Pair<
    // Short visual displacement traces compare persistent particle IDs across displayed frames; no particle motion is fabricated or amplified.
    val oldPts=previous.particles.associate{it.id to Offset(left+(it.x+1f)*.5f*w,top+(it.y+1f)*.5f*h)}
    state.particles.forEach{p->val now=pts[p.id]?:return@forEach;val before=oldPts[p.id]?:return@forEach;if((now-before).getDistance()>.15f)drawLine(Color(0xFFFFC66D).copy(alpha=.95f),before,now,2.2.dp.toPx())}
-  state.brokenLinksVisualThisStep.forEach{l->drawLine(Color(0xFFFF5252).copy(alpha=.95f),Offset(left+(l.ax+1f)*.5f*w,top+(l.ay+1f)*.5f*h),Offset(left+(l.bx+1f)*.5f*w,top+(l.by+1f)*.5f*h),2.dp.toPx(),pathEffect=androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(7f,5f)))}
+  state.outgoingParticlesThisStep.forEach{p->drawCircle(Color(0xFFFF5252),7.dp.toPx(),Offset(left+(p.x+1f)*.5f*w,top+(p.y+1f)*.5f*h),style=Stroke(2.dp.toPx()))}; state.brokenLinksVisualThisStep.forEach{l->drawLine(Color(0xFFFF5252).copy(alpha=.95f),Offset(left+(l.ax+1f)*.5f*w,top+(l.ay+1f)*.5f*h),Offset(left+(l.bx+1f)*.5f*w,top+(l.by+1f)*.5f*h),2.dp.toPx(),pathEffect=androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(7f,5f)))}
   state.newLinksThisStep.forEach{l->val a=pts[l.a];val b=pts[l.b];if(a!=null&&b!=null){drawLine(Color(0xFFFF9F43),a,b,2.2.dp.toPx())}}
   state.particles.forEach{p->val point=pts[p.id]?:return@forEach;val prior=previous.particles.firstOrNull{it.id==p.id}
    val isNew=prior==null
@@ -119,7 +119,7 @@ private fun visibleFrameMotion(current:OpenSnapshot,previous:OpenSnapshot):Pair<
     drawLine(NAccent.copy(alpha=.24f),a,b,.8.dp.toPx())
    }
   }
-  state.brokenLinksVisualThisStep.forEach{l->drawLine(Color(0xFFFF5252).copy(alpha=.95f),point(l.ax,l.ay),point(l.bx,l.by),2.dp.toPx(),pathEffect=androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(7f,5f)))}
+  state.outgoingParticlesThisStep.forEach{p->drawCircle(Color(0xFFFF5252),7.dp.toPx(),point(p.x,p.y),style=Stroke(2.dp.toPx()))}; state.brokenLinksVisualThisStep.forEach{l->drawLine(Color(0xFFFF5252).copy(alpha=.95f),point(l.ax,l.ay),point(l.bx,l.by),2.dp.toPx(),pathEffect=androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(7f,5f)))}
   state.newLinksThisStep.forEach{link->val a=pts[link.a];val b=pts[link.b];if(a!=null&&b!=null){drawLine(Color(0xFFFF9F43),a,b,2.2.dp.toPx())}}
   state.particles.forEach{p->
    val old=previous.particles.firstOrNull{it.id==p.id}
