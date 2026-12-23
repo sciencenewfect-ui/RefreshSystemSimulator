@@ -123,7 +123,7 @@ private fun visibleFrameMotion(current:OpenSnapshot,previous:OpenSnapshot):Pair<
   state.newLinksThisStep.forEach{link->val a=pts[link.a];val b=pts[link.b];if(a!=null&&b!=null){drawLine(Color(0xFFFF9F43),a,b,2.2.dp.toPx())}}
   state.particles.forEach{p->
    val point=pts[p.id]?:return@forEach
-   drawCircle(if(previous.particles.none{it.id==p.id}) Color(0xFFB69CFF) else NAccent,5.2.dp.toPx(),point)
+   drawCircle(NAccent,5.2.dp.toPx(),point)
    drawCircle(Color(0xFF071525).copy(alpha=.55f),1.4.dp.toPx(),point)
   }
   // Fixed observation-place marker; it never attracts or recentres the system.
