@@ -97,7 +97,7 @@ private fun visibleFrameMotion(current:OpenSnapshot,previous:OpenSnapshot):Pair<
   val scale=minOf(w/2.5f,h/2.5f)
   val centerX=0f;val centerY=0f
   fun mapPoint(x:Float,y:Float)=Offset(left+w*.5f+x*scale,top+h*.5f-y*scale)
-  drawRect(NAccent.copy(alpha=.55f),Offset(left+w*.5f-.5f*scale,top+h*.5f-.5f*scale),Size(scale,scale),style=Stroke(1.5.dp.toPx()))
+  drawRect(NAccent.copy(alpha=.70f),Offset(left+w*.5f-scale,top+h*.5f-scale),Size(2f*scale,2f*scale),style=Stroke(1.5.dp.toPx()))
   state.boundaryReservoirParticles.forEach{p->drawCircle(Color(0xFFB69CFF).copy(alpha=.8f),4.dp.toPx(),mapPoint(p.x,p.y))}
   val pts=state.particles.associate{it.id to mapPoint(it.x,it.y)}
   state.links.forEach{l->val a=pts[l.a];val b=pts[l.b];if(a!=null&&b!=null){drawLine(NAccent.copy(alpha=.32f),a,b,1.dp.toPx())}}
