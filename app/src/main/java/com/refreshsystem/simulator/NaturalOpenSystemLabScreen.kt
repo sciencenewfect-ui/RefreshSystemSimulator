@@ -93,7 +93,7 @@ private fun visibleFrameMotion(current:OpenSnapshot,previous:OpenSnapshot):Pair<
   state.outgoingParticlesThisStep.forEach{p->val point=Offset(left+(p.x+1.25f)/2.5f*w,top+(p.y+1.25f)/2.5f*h);drawCircle(Color(0xFFFF5252),4.dp.toPx(),point)}; state.incomingParticlesThisStep.forEach{p->val point=Offset(left+(p.x+1.25f)/2.5f*w,top+(p.y+1.25f)/2.5f*h);drawCircle(Color(0xFFB69CFF),4.5.dp.toPx(),point)}; state.brokenLinksVisualThisStep.forEach{l->drawLine(Color(0xFFFF5252).copy(alpha=.95f),Offset(left+(l.ax+1f)*.5f*w,top+(l.ay+1f)*.5f*h),Offset(left+(l.bx+1f)*.5f*w,top+(l.by+1f)*.5f*h),2.dp.toPx(),pathEffect=androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(7f,5f)))}
   state.newLinksThisStep.forEach{l->val a=pts[l.a];val b=pts[l.b];if(a!=null&&b!=null){drawLine(Color(0xFFFF9F43),a,b,2.2.dp.toPx())}}
   state.particles.forEach{p->val point=pts[p.id]?:return@forEach;val prior=previous.particles.firstOrNull{it.id==p.id}
-   val isNew=prior==null
+   val isNew=prior==null||p.age<1.2f
    val particleColor=if(isNew) Color(0xFFB69CFF) else NAccent
    drawCircle(particleColor,5.2.dp.toPx(),point)
    drawCircle(Color(0xFF071525).copy(alpha=.55f),1.4.dp.toPx(),point)}
