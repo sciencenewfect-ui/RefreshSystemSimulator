@@ -121,6 +121,25 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
     lastIncomingParticles=lastIncomingParticles+incoming
    }
   }
+  // Paired exchange: every physical boundary exit launches one external
+  // incoming particle in the same refresh transaction. The incoming particle
+  // still has to travel across the boundary and reach a real neighbour before
+  // admission; this couples the two processes without teleporting it inside.
+  if(sourcesOn&&refreshEnabled&&boundaryExitReplacements>0){
+   repeat(boundaryExitReplacements.coerceAtMost(12)){
+    if(lastIncomingParticles.size>=32) return@repeat
+    val side=random.nextInt(4)
+    val tangent=(random.nextFloat()*1.5f)-.75f
+    val speed=1.15f*refreshRate.coerceIn(.25f,3.75f)
+    val incoming=when(side){
+     0->particle(-1.18f,tangent,.4f).copy(vx=speed,vy=0f,age=0f)
+     1->particle(1.18f,tangent,.4f).copy(vx=-speed,vy=0f,age=0f)
+     2->particle(tangent,-1.18f,.4f).copy(vx=0f,vy=speed,age=0f)
+     else->particle(tangent,1.18f,.4f).copy(vx=0f,vy=-speed,age=0f)
+    }
+    lastIncomingParticles=lastIncomingParticles+incoming
+   }
+  }
   // No clock-driven exchange: entry and exit are independent boundary flows.
   var entered=replaced
   totalLocalRefreshes+=refreshed.toLong(); totalAllReplacements+=replaced.toLong()
