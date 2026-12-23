@@ -87,8 +87,10 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
    moved+=p.copy(x=refreshedX,y=refreshedY,vx=vx*(if(storedEnergy>.02f).985f else .98f),vy=vy*(if(storedEnergy>.02f).985f else .98f),energy=(p.energy+drive*.012f*dt).coerceAtMost(1.5f),age=p.age+dt)
    refreshShiftTotal+=kotlin.math.sqrt(refreshX*refreshX+refreshY*refreshY);refreshShiftXTotal+=refreshX;refreshShiftYTotal+=refreshY
   }
-  // A single atomic refresh exchange: one active particle exits and one enters.
-  // Departing matter is stored in the boundary reservoir; entry uses that stock first.
+  // One atomic refresh exchange per refresh event:
+  // exactly one active particle leaves and one reserve/environment particle enters.
+  // The incoming particle occupies the outgoing particle's local site and inherits
+  // its local links, so identity renews without deleting the local structure.
   if(refreshEnabled&&sourcesOn&&storedEnergy>.05f){
    refreshAccumulator+=refreshRate*dt
    while(refreshAccumulator>=1f){
@@ -104,39 +106,43 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
      }
      val departing=candidates.minByOrNull{it.second}?.first
      if(departing!=null){
-      val reservoirCandidate=boundaryReservoir.minByOrNull{q->
+      // Store the outgoing constituent just inside the square's reserve zone.
+      val angle=random.nextFloat()*6.2831855f
+      val reserveX=(kotlin.math.cos(angle)*.91f).coerceIn(-.94f,.94f)
+      val reserveY=(kotlin.math.sin(angle)*.91f).coerceIn(-.94f,.94f)
+      moved.removeAll{it.id==departing.id}
+      val outgoing=departing.copy(x=reserveX,y=reserveY,vx=kotlin.math.cos(angle)*.10f,vy=kotlin.math.sin(angle)*.10f,age=0f)
+      lastOutgoingParticles=listOf(outgoing)
+      boundaryReservoir.add(outgoing)
+      exited=1
+
+      // Consume stored matter first. If the reserve is empty, admit fresh matter
+      // from beyond the square. Both routes enter at the newly vacated local site.
+      val reserveCandidate=boundaryReservoir.minByOrNull{q->
        val dx=q.x-departing.x;val dy=q.y-departing.y;dx*dx+dy*dy
       }
-      val center=centroid(moved)
-      val dx=departing.x-(center?.first?:0f);val dy=departing.y-(center?.second?:0f)
-      val length=kotlin.math.sqrt(dx*dx+dy*dy).coerceAtLeast(.0001f)
-      val edgeX=(departing.x/ maxOf(kotlin.math.abs(departing.x),kotlin.math.abs(departing.y),.0001f))*.88f
-      val edgeY=(departing.y/ maxOf(kotlin.math.abs(departing.x),kotlin.math.abs(departing.y),.0001f))*.88f
-      moved.removeAll{it.id==departing.id}
-      val outgoing=departing.copy(x=edgeX,y=edgeY,vx=dx/length*.75f,vy=dy/length*.75f,age=0f)
-      lastOutgoingParticles=listOf(outgoing)
-      // A small natural fraction can pass beyond the outer observation boundary.
-      if(random.nextFloat()>=.08f)boundaryReservoir.add(outgoing)
-      exited=1
-      val incoming=if(reservoirCandidate!=null){
-       boundaryReservoir.removeAll{it.id==reservoirCandidate.id}
-       reservoirCandidate.copy(vx=-reservoirCandidate.x*.12f,vy=-reservoirCandidate.y*.12f,age=0f)
+      val incomingMatter=if(reserveCandidate!=null){
+       boundaryReservoir.removeAll{it.id==reserveCandidate.id}
+       reserveCandidate.energy
       }else{
-       // If the internal reserve is empty, admit fresh matter from outside the square.
-       val side=random.nextInt(4)
-       val along=(random.nextFloat()-.5f)*1.55f
-       val x=when(side){0->-1.12f;1->1.12f;else->along}
-       val y=when(side){2->-1.12f;3->1.12f;else->along}
-       val targetX=x.coerceIn(-.82f,.82f);val targetY=y.coerceIn(-.82f,.82f)
-       val vx=targetX-x;val vy=targetY-y;val vlen=kotlin.math.sqrt(vx*vx+vy*vy).coerceAtLeast(.0001f)
-       particle(x,y,.4f).copy(vx=vx/vlen*.16f,vy=vy/vlen*.16f,age=0f)
+       0.4f
       }
+      val incoming=particle(departing.x,departing.y,incomingMatter).copy(
+       vx=departing.vx,vy=departing.vy,age=0f
+      )
       moved+=incoming
-      lastIncomingParticles=(lastIncomingParticles+incoming).takeLast(96)
+      replacementIds[departing.id]=incoming.id
+      lastIncomingParticles=listOf(incoming)
       entered=1
+      replaced=1
       boundaryReplacements=1
-      lastExchangeExited=1;lastExchangeEntered=1;lastExchangeTime=seconds
-      cumulativeExits++;cumulativeEntries++;exchangeEvents++
+      boundaryExitReplacements=1
+      lastExchangeExited=1
+      lastExchangeEntered=1
+      lastExchangeTime=seconds
+      cumulativeExits++
+      cumulativeEntries++
+      exchangeEvents++
      }
     }
    }
@@ -151,8 +157,11 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
   // पुराने ID मौजूद हों और दूरी सीमा में हो, तभी पुराना संबंध जारी रहता है।
   val next=mutableListOf<OpenLink>()
   for(link in links){
-   val a=particles.firstOrNull{it.id==link.a};val b=particles.firstOrNull{it.id==link.b}
-   if(a!=null&&b!=null){val dx=a.x-b.x;val dy=a.y-b.y;if(dx*dx+dy*dy<maxOf(link.restLength*4f,.045f).let{it*it})next+=link}
+   // Transfer each outgoing endpoint to its simultaneous incoming identity.
+   val mappedA=replacementIds[link.a]?:link.a
+   val mappedB=replacementIds[link.b]?:link.b
+   val a=particles.firstOrNull{it.id==mappedA};val b=particles.firstOrNull{it.id==mappedB}
+   if(a!=null&&b!=null){val dx=a.x-b.x;val dy=a.y-b.y;if(dx*dx+dy*dy<maxOf(link.restLength*4f,.045f).let{it*it})next+=OpenLink(mappedA,mappedB,link.restLength)}
   }
   val retainedOldKeys=next.map{key(it.a,it.b)}.toSet()
   val oldParticleById=oldParticles.associateBy{it.id}
