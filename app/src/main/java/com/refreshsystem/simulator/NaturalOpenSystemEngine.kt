@@ -92,7 +92,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
     val other=particles.firstOrNull{it.id==if(link.a==p.id)link.b else link.a}
     other?.let{q->val dx=q.x-p.x;val dy=q.y-p.y;kotlin.math.abs(kotlin.math.sqrt(dx*dx+dy*dy)-link.restLength)}
    }.average().toFloat().coerceAtLeast(0f)
-   val releaseHazard=(.035f+if(coordination==0).055f else if(coordination==1).025f else 0f+localStrain.coerceAtMost(.08f)*.35f)
+   val releaseHazard=(.035f+(if(coordination==0).055f else if(coordination==1).025f else 0f)+localStrain.coerceAtMost(.08f)*.35f)
    val stochasticRelease=refreshEnabled&&sourcesOn&&storedEnergy>.05f&&random.nextFloat()<(1f-kotlin.math.exp(-refreshRate*dt*releaseHazard))
    if(crossedX||crossedY||stochasticRelease){
     exited++
