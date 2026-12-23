@@ -81,35 +81,17 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
    // the boundary band; the separate outer crossing test decides true outflow.
    val refreshedX=(nx+refreshX).coerceIn(-1.02f,1.02f)
    val refreshedY=(ny+refreshY).coerceIn(-1.02f,1.02f)
-   // Outflow is evaluated continuously for every particle during the same
-   // refresh transaction as reservoir inflow. Boundary crossing is one route;
-   // local bond strain / weak coordination can also release a particle into
-   // the environment. This is stochastic and independent of the entry count.
-   val crossedX=kotlin.math.abs(nx)>1.02f
-   val crossedY=kotlin.math.abs(ny)>1.02f
-   val coordination=links.count{it.a==p.id||it.b==p.id}
-   val localStrain=links.filter{it.a==p.id||it.b==p.id}.mapNotNull{link->
-    val other=particles.firstOrNull{it.id==if(link.a==p.id)link.b else link.a}
-    other?.let{q->val dx=q.x-p.x;val dy=q.y-p.y;kotlin.math.abs(kotlin.math.sqrt(dx*dx+dy*dy)-link.restLength)}
-   }.average().toFloat().coerceAtLeast(0f)
-   if(crossedX||crossedY){
-    exited++
-    val center=centroid(particles)
-    val dx=p.x-(center?.first?:0f);val dy=p.y-(center?.second?:0f)
-    val d=kotlin.math.sqrt(dx*dx+dy*dy).coerceAtLeast(.0001f)
-    val outX=if(crossedX)if(nx>0f)1f else -1f else dx/d
-    val outY=if(!crossedX&&crossedY)if(ny>0f)1f else -1f else if(crossedX)0f else dy/d
-    val exitX=if(crossedX)(if(nx>0f)1.02f else -1.02f) else nx
-    val exitY=if(crossedY)(if(ny>0f)1.02f else -1.02f) else ny
-    lastOutgoingParticles=(lastOutgoingParticles+p.copy(x=exitX,y=exitY,vx=outX*maxOf(kotlin.math.abs(vx),.18f),vy=outY*maxOf(kotlin.math.abs(vy),.18f),age=0f)).takeLast(96)
-   } else moved+=p.copy(x=refreshedX,y=refreshedY,vx=vx*(if(storedEnergy>.02f).985f else .98f),vy=vy*(if(storedEnergy>.02f).985f else .98f),energy=(p.energy+drive*.012f*dt).coerceAtMost(1.5f),age=p.age+dt)
+   // Keep particles inside the observation domain during ordinary motion.
+   // A particle is counted as an exit only at the shared Exchange boundary,
+   // where one outgoing particle and one incoming particle are committed
+   // together. This prevents unmatched boundary losses between cycles.
+   moved+=p.copy(x=refreshedX,y=refreshedY,vx=vx*(if(storedEnergy>.02f).985f else .98f),vy=vy*(if(storedEnergy>.02f).985f else .98f),energy=(p.energy+drive*.012f*dt).coerceAtMost(1.5f),age=p.age+dt)
    refreshShiftTotal+=kotlin.math.sqrt(refreshX*refreshX+refreshY*refreshY);refreshShiftXTotal+=refreshX;refreshShiftYTotal+=refreshY
   }
-  // One shared exchange clock defines a single Refresh Cycle. At each
-  // cycle boundary, outflow and inflow are committed in the SAME transaction.
-  // The outgoing particle is selected from the weakest local coordination /
-  // highest bond-strain candidates; incoming sites are selected independently
-  // from the least occupied boundary regions. Counts are not paired.
+  // One shared exchange clock defines a single Refresh Cycle. Each cycle
+  // commits exactly one natural local outflow and one independently located
+  // inflow together. Equal counts are a deliberate conservation condition;
+  // locations and particle identities remain emergent.
   if(refreshEnabled&&sourcesOn&&storedEnergy>.05f){
    refreshAccumulator+=refreshRate*dt
    while(refreshAccumulator>=1f){
@@ -142,9 +124,9 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
        if(index>=0){val q=moved[index];moved[index]=q.copy(vx=(q.vx+impulseX).coerceIn(-.55f,.55f),vy=(q.vy+impulseY).coerceIn(-.18f,.18f))}
       }
       moved.removeAll{it.id==weakest.id}
-      val outgoing=weakest.copy(vx=dx/d*.22f,vy=dy/d*.22f,age=0f)
-      lastOutgoingParticles=(lastOutgoingParticles+outgoing).takeLast(96)
-      exited++
+      val outgoing=weakest.copy(vx=dx/d*.75f,vy=dy/d*.75f,age=0f)
+      lastOutgoingParticles=listOf(outgoing)
+      exited=1
      }
     }
     // Inflow is guaranteed to participate in this same event, but its
@@ -178,7 +160,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
     }
     // Publish the completed atomic event until the next event occurs. This
     // avoids showing zero on ordinary animation frames between refresh cycles.
-    if(exited>0&&entered>0){
+    if(exited==1&&entered==1){
      lastExchangeExited=exited
      lastExchangeEntered=entered
      lastExchangeTime=seconds
@@ -192,7 +174,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
   // events in this transaction and are not inferred from the marker lists.
   lastIncomingParticles=lastIncomingParticles.filter{p->moved.any{it.id==p.id}}
   lastOutgoingParticles=lastOutgoingParticles.map{p->p.copy(x=p.x+p.vx*dt,y=p.y+p.vy*dt,age=p.age+dt)}
-   .filter{it.age<6.0f&&kotlin.math.abs(it.x)<=1.28f&&kotlin.math.abs(it.y)<=1.28f}
+   .filter{it.age<.45f&&kotlin.math.abs(it.x)<=1.28f&&kotlin.math.abs(it.y)<=1.28f}
   particles.clear();particles.addAll(moved)
   // Refresh से बदले गए कण पुराने संबंध को विरासत में नहीं लेते।
   // पुराने ID मौजूद हों और दूरी सीमा में हो, तभी पुराना संबंध जारी रहता है।
