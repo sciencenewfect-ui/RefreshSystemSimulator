@@ -83,27 +83,16 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
    val refreshedY=(ny+refreshY).coerceIn(-1.02f,1.02f)
    if(kotlin.math.abs(nx)>1.02f||kotlin.math.abs(ny)>1.02f){
     exited++
-    if(sourcesOn&&refreshEnabled){
-     val crossedX=kotlin.math.abs(nx)>1.02f
-     val crossedY=kotlin.math.abs(ny)>1.02f
-     if(crossedX||crossedY){
-      // A real transit: outgoing matter leaves; replacement starts outside the
-      // opposite boundary and is admitted only after crossing inward.
-      val outX=if(kotlin.math.abs(nx)>1.02f) if(nx>0f)1f else -1f else 0f
-      val outY=if(outX==0f) if(ny>0f)1f else -1f else 0f
-      // An exiting particle is only an outflow event. Inflow is generated
-      // independently by the external reservoir below, never as a paired clone.
-      lastOutgoingParticles=(lastOutgoingParticles+(p.copy(x=nx.coerceIn(-1.25f,1.25f),y=ny.coerceIn(-1.25f,1.25f),vx=outX*.72f,vy=outY*.72f,age=0f))).takeLast(64)
-      boundaryExitReplacements++
-     }else{
-      // Age renewal stays local; it is not counted as matter crossing the boundary.
-      val angle=random.nextFloat()*6.2831855f
-      val distance=.003f+random.nextFloat()*.003f
-      val fresh=particle((p.x+kotlin.math.cos(angle)*distance).coerceIn(-.98f,.98f),
-       (p.y+kotlin.math.sin(angle)*distance).coerceIn(-.98f,.98f),.4f)
-      moved+=fresh;replaced++;boundaryReplacements++;ageReplacements++
-     }
-    }
+    val crossedX=kotlin.math.abs(nx)>1.02f
+    val crossedY=kotlin.math.abs(ny)>1.02f
+    // Record the actual boundary-crossing point and continue the same particle
+    // outward in the transit zone. Outflow is not conditional on source toggle.
+    val outX=if(crossedX) if(nx>0f)1f else -1f else 0f
+    val outY=if(!crossedX&&crossedY) if(ny>0f)1f else -1f else 0f
+    val exitX=if(crossedX) (if(nx>0f)1.02f else -1.02f) else nx.coerceIn(-1.02f,1.02f)
+    val exitY=if(!crossedX&&crossedY) (if(ny>0f)1.02f else -1.02f) else ny.coerceIn(-1.02f,1.02f)
+    lastOutgoingParticles=(lastOutgoingParticles+p.copy(x=exitX,y=exitY,vx=outX*maxOf(kotlin.math.abs(vx),.72f),vy=outY*maxOf(kotlin.math.abs(vy),.72f),age=0f)).takeLast(96)
+    boundaryExitReplacements++
    }
    else moved+=p.copy(x=refreshedX,y=refreshedY,vx=vx*(if(storedEnergy>.02f).985f else .98f),vy=vy*(if(storedEnergy>.02f).985f else .98f),energy=(p.energy+drive*.012f*dt).coerceAtMost(1.5f),age=p.age+dt)
    refreshShiftTotal+=kotlin.math.sqrt(refreshX*refreshX+refreshY*refreshY);refreshShiftXTotal+=refreshX;refreshShiftYTotal+=refreshY
@@ -119,12 +108,12 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
    if(particles.size+lastIncomingParticles.size<160 && lastIncomingParticles.size<24 && random.nextFloat()<inflowProbability){
     val side=random.nextInt(4)
     val tangent=(random.nextFloat()*1.84f)-.92f
-    val speed=(.45f+.25f*random.nextFloat())*refreshRate.coerceAtLeast(.1f)
+    val speed=(.8f+.35f*random.nextFloat())*refreshRate.coerceAtLeast(.1f)
     val incoming=when(side){
-     0->particle(-1.16f,tangent,.4f).copy(vx=speed,vy=0f,age=0f)
-     1->particle(1.16f,tangent,.4f).copy(vx=-speed,vy=0f,age=0f)
-     2->particle(tangent,-1.16f,.4f).copy(vx=0f,vy=speed,age=0f)
-     else->particle(tangent,1.16f,.4f).copy(vx=0f,vy=-speed,age=0f)
+     0->particle(-1.18f,tangent,.4f).copy(vx=speed,vy=0f,age=0f)
+     1->particle(1.18f,tangent,.4f).copy(vx=-speed,vy=0f,age=0f)
+     2->particle(tangent,-1.18f,.4f).copy(vx=0f,vy=speed,age=0f)
+     else->particle(tangent,1.18f,.4f).copy(vx=0f,vy=-speed,age=0f)
     }
     lastIncomingParticles=lastIncomingParticles+incoming
    }
@@ -136,8 +125,10 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
   // Advance transit objects independently. Incoming matter joins the system
   // only after physically crossing the boundary; until then it remains purple outside.
   val advancedIncoming=lastIncomingParticles.map{p->p.copy(x=p.x+p.vx*dt,y=p.y+p.vy*dt,age=p.age+dt)}
-  val admitted=advancedIncoming.filter{ kotlin.math.abs(it.x)<=.98f&&kotlin.math.abs(it.y)<=.98f }
-  lastIncomingParticles=advancedIncoming.filter{it.age<8f&&kotlin.math.abs(it.x)<=1.25f&&kotlin.math.abs(it.y)<=1.25f&&it !in admitted}
+  // Admit only after crossing the actual system boundary, not merely entering
+  // the outer drawing margin. Keep transit particles visible until then.
+  val admitted=advancedIncoming.filter{ kotlin.math.abs(it.x)<=1.0f&&kotlin.math.abs(it.y)<=1.0f }
+  lastIncomingParticles=advancedIncoming.filter{it.age<8f&&kotlin.math.abs(it.x)<=1.28f&&kotlin.math.abs(it.y)<=1.28f&&it !in admitted}
   moved+=admitted
   entered=admitted.size
   lastOutgoingParticles=lastOutgoingParticles.map{p->p.copy(x=p.x+p.vx*dt,y=p.y+p.vy*dt,age=p.age+dt)}
