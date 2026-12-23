@@ -156,17 +156,10 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
    val target=moved.minByOrNull{q->(q.x-p.x)*(q.x-p.x)+(q.y-p.y)*(q.y-p.y)}
    if(target==null)p.copy(x=p.x+p.vx*dt,y=p.y+p.vy*dt,age=p.age+dt)
    else{
-    // Aim through the boundary toward the interior of the largest live
-    // connected structure, rather than chasing the nearest boundary particle.
-    // The incoming object remains outside until its trajectory reaches a real
-    // particle neighbourhood; only then can it be admitted and form links.
-    val mainIds=largest(moved.map{it.id},links)
-    val mainParticles=moved.filter{it.id in mainIds}
-    val targetCenter=centroid(mainParticles)
-    val interiorTarget=if(targetCenter==null)target else mainParticles.minByOrNull{q->
-     val dx=q.x-targetCenter.first;val dy=q.y-targetCenter.second;dx*dx+dy*dy
-    }?:target
-    val dx=interiorTarget.x-p.x;val dy=interiorTarget.y-p.y
+    // Follow the nearest real live particle. This brings incoming matter
+    // to an actual boundary/edge neighbour instead of steering every arrival
+    // toward the pattern centroid, where it could hover without joining.
+    val dx=target.x-p.x;val dy=target.y-p.y
     val d=kotlin.math.sqrt(dx*dx+dy*dy).coerceAtLeast(.0001f)
     // dt already carries the shared Speed Controller multiplier; do not
     // multiply velocity by it a second time (that made high-speed runs unstable).
