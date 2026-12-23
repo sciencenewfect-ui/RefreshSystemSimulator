@@ -64,13 +64,9 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
    }
    p.id to (fx to fy)
   }
-  // A refresh impulse acts on the whole connected system coherently.
-  // Shared translation and a small rotation create visible collective response
-  // without independently scattering every constituent.
-  val systemCenterForRefresh=centroid(particles)?: (0f to 0f)
-  val sharedRefreshX=(random.nextFloat()-.5f)*.012f*refreshRate*dt
-  val sharedRefreshY=(random.nextFloat()-.5f)*.012f*refreshRate*dt
-  val sharedRotation=(random.nextFloat()-.5f)*.045f*refreshRate*dt
+  // No imposed collective translation or rotation during refresh.
+  // Observe any shared motion or rotation that emerges from local forces,
+  // particle motion, link changes and the paired Exit+Entry exchange.
   particles.forEachIndexed{particleIndex,p->
    val drive=(storedEnergy/90f).coerceIn(0f,1.2f); val jitter=if(storedEnergy>.05f).006f else .003f
    val force=localForces[p.id]?: (0f to 0f);val bondForce=linkForces[p.id]?: (0f to 0f)
@@ -80,15 +76,13 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
    // refresh transaction, existing interactions and changing links.
    val nx=p.x+(vx+driftX)*dt
    val ny=p.y+(vy+driftY)*dt
-   val relX=nx-systemCenterForRefresh.first
-   val relY=ny-systemCenterForRefresh.second
-   val rotatedX=relX*kotlin.math.cos(sharedRotation)-relY*kotlin.math.sin(sharedRotation)
-   val rotatedY=relX*kotlin.math.sin(sharedRotation)+relY*kotlin.math.cos(sharedRotation)
-   // Every constituent receives the same translation and rotation during refresh.
-   val refreshX=sharedRefreshX
-   val refreshY=sharedRefreshY
-   val refreshedX=systemCenterForRefresh.first+rotatedX+sharedRefreshX
-   val refreshedY=systemCenterForRefresh.second+rotatedY+sharedRefreshY
+   // Keep the particle's position governed only by its own velocity
+   // and local interaction forces. Collective motion/rotation is measured,
+   // never injected as a predetermined refresh response.
+   val refreshX=0f
+   val refreshY=0f
+   val refreshedX=nx
+   val refreshedY=ny
    // Keep particles inside the observation domain during ordinary motion.
    // A particle is counted as an exit only at the shared Exchange boundary,
    // where one outgoing particle and one incoming particle are committed
