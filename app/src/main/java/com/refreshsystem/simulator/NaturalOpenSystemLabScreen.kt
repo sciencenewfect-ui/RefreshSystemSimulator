@@ -156,28 +156,55 @@ private fun visibleFrameMotion(current:OpenSnapshot,previous:OpenSnapshot):Pair<
  }
 }
 @Composable private fun ZoomedPattern(state:OpenSnapshot){
- Canvas(Modifier.fillMaxWidth().height(380.dp).background(Color(0xFF0B1B2D),RoundedCornerShape(10.dp))){
-  // Open view without a fixed square, wall, or permanent outside reservoir.
-  val pad=18.dp.toPx();val w=size.width-2*pad;val h=size.height-2*pad
-  fun point(x:Float,y:Float)=Offset(pad+(x+1.25f)/2.5f*w,pad+(1.25f-y)/2.5f*h)
-  // Show every current particle, including separated fragments.
-  fun outsidePoint(x:Float,y:Float)=point(x,y)
-  val pts=state.particles.associate{it.id to outsidePoint(it.x,it.y)}
+ Canvas(Modifier.fillMaxWidth().height(420.dp).background(Color(0xFF0B1B2D),RoundedCornerShape(10.dp))){
+  val pad=28.dp.toPx()
+  val minX=(state.particles.minOfOrNull{it.x}?:-1f)
+  val maxX=(state.particles.maxOfOrNull{it.x}?:1f)
+  val minY=(state.particles.minOfOrNull{it.y}?:-1f)
+  val maxY=(state.particles.maxOfOrNull{it.y}?:1f)
+  val spanX=(maxX-minX).coerceAtLeast(.08f)
+  val spanY=(maxY-minY).coerceAtLeast(.08f)
+  val scale=minOf((size.width-2*pad)/spanX,(size.height-2*pad)/spanY)
+  val cx=(minX+maxX)*.5f;val cy=(minY+maxY)*.5f
+  fun point(x:Float,y:Float)=Offset(size.width*.5f+(x-cx)*scale,size.height*.5f-(y-cy)*scale)
+  val pts=state.particles.associate{it.id to point(it.x,it.y)}
+  val byId=state.particles.associateBy{it.id}
+  val neighbors=state.links.flatMap{listOf(it.a to it.b,it.b to it.a)}.groupBy({it.first},{it.second})
+  // Draw each actual live bond first, as a thin line, so adjacent nodes do not merge into a solid W.
   state.links.forEach{link->
    val a=pts[link.a];val b=pts[link.b]
-   if(a!=null&&b!=null){
-    drawLine(Color(0xFF45E0C2).copy(alpha=.95f),a,b,1.15.dp.toPx())
-   }
+   if(a!=null&&b!=null)drawLine(Color(0xFF64DCC6).copy(alpha=.9f),a,b,1.15.dp.toPx())
   }
-  state.outgoingParticlesThisStep.forEach{p->drawCircle(Color(0xFFFF5252),4.dp.toPx(),outsidePoint(p.x,p.y))}; state.incomingParticlesThisStep.forEach{p->drawCircle(Color(0xFFB69CFF),4.5.dp.toPx(),outsidePoint(p.x,p.y))}; state.brokenLinksVisualThisStep.forEach{l->drawLine(Color(0xFFFF5252).copy(alpha=.95f),point(l.ax,l.ay),point(l.bx,l.by),2.dp.toPx(),pathEffect=androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(7f,5f)))}
-  state.newLinksThisStep.forEach{link->val a=pts[link.a];val b=pts[link.b];if(a!=null&&b!=null){drawLine(Color(0xFFFF9F43),a,b,2.2.dp.toPx())}}
+  state.brokenLinksVisualThisStep.forEach{edge->
+   drawLine(Color(0xFFFF6262),point(edge.ax,edge.ay),point(edge.bx,edge.by),1.5.dp.toPx(),pathEffect=androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5f,4f)))
+  }
+  state.newLinksThisStep.forEach{link->
+   val a=pts[link.a];val b=pts[link.b]
+   if(a!=null&&b!=null)drawLine(Color(0xFFFFA34B),a,b,2.dp.toPx())
+  }
   state.particles.forEach{p->
-   val point=pts[p.id]?:return@forEach
-   drawCircle(Color(0xFF45E0C2),7.dp.toPx(),point)
-   drawCircle(Color(0xFF071525),2.dp.toPx(),point)
-   drawContext.canvas.nativeCanvas.drawText(p.id.toString(),point.x+6.dp.toPx(),point.y-5.dp.toPx(),android.graphics.Paint().apply{color=android.graphics.Color.WHITE;textSize=9.dp.toPx();isAntiAlias=true})
+   val at=pts[p.id]?:return@forEach
+   drawCircle(Color(0xFF55DCC4),3.1.dp.toPx(),at)
+   drawCircle(Color(0xFF071525),1.15.dp.toPx(),at)
+   // Put each particle ID on alternating sides of its local connection direction.
+   val adjacent=(neighbors[p.id]?:emptyList()).mapNotNull{byId[it]}
+   val tangent=if(adjacent.isNotEmpty()){
+    val mx=adjacent.map{it.x-p.x}.average().toFloat()
+    val my=adjacent.map{it.y-p.y}.average().toFloat()
+    val length=kotlin.math.sqrt(mx*mx+my*my).coerceAtLeast(.0001f)
+    Offset(-my/length,mx/length)
+   }else Offset(0f,-1f)
+   val side=if(p.id%2==0)1f else -1f
+   val tx=at.x+tangent.x*7.dp.toPx()*side+3.dp.toPx()
+   val ty=at.y+tangent.y*7.dp.toPx()*side-2.dp.toPx()
+   val label=p.id.toString()
+   val shadow=android.graphics.Paint().apply{color=android.graphics.Color.rgb(7,21,37);textSize=7.dp.toPx();isAntiAlias=true;style=android.graphics.Paint.Style.STROKE;strokeWidth=2.4f}
+   val ink=android.graphics.Paint().apply{color=android.graphics.Color.WHITE;textSize=7.dp.toPx();isAntiAlias=true;style=android.graphics.Paint.Style.FILL}
+   drawContext.canvas.nativeCanvas.drawText(label,tx,ty,shadow)
+   drawContext.canvas.nativeCanvas.drawText(label,tx,ty,ink)
   }
-
+  state.outgoingParticlesThisStep.forEach{p->drawCircle(Color(0xFFFF5252),4.dp.toPx(),point(p.x,p.y))}
+  state.incomingParticlesThisStep.forEach{p->drawCircle(Color(0xFFB69CFF),4.dp.toPx(),point(p.x,p.y))}
  }
 }
 @Composable private fun HistoryChart(history:List<OpenHistoryPoint>){
