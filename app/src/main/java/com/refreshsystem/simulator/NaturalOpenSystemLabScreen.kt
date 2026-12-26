@@ -194,7 +194,7 @@ private fun visibleFrameMotion(current:OpenSnapshot,previous:OpenSnapshot):Pair<
     val length=kotlin.math.sqrt(mx*mx+my*my).coerceAtLeast(.0001f)
     Offset(-my/length,mx/length)
    }else Offset(0f,-1f)
-   val side=if(p.id%2==0)1f else -1f
+   val side=if(p.id%2L==0L)1f else -1f
    val tx=at.x+tangent.x*7.dp.toPx()*side+3.dp.toPx()
    val ty=at.y+tangent.y*7.dp.toPx()*side-2.dp.toPx()
    val label=p.id.toString()
