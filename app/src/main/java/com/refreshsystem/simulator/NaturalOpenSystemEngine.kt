@@ -195,8 +195,15 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
    if(a==null||b==null)null else BrokenLinkVisual(a.x,a.y,b.x,b.y)
   }
   val brokenThisStep=(links.size-retainedOldKeys.size).coerceAtLeast(0)
-  val brokenByParticleRefresh=0
-  val brokenByDistance=links.count{link->key(link.a,link.b) !in retainedOldKeys}
+  // Classify every lost old link by its actual cause after the particle set is committed.
+  // A missing endpoint means the particle was removed by the paired refresh;
+  // if both endpoints remain, loss of the old link is due to separation/distance.
+  val brokenByParticleRefresh=links.count{link->
+   particles.none{it.id==link.a}||particles.none{it.id==link.b}
+  }
+  val brokenByDistance=links.count{link->
+   particles.any{it.id==link.a}&&particles.any{it.id==link.b}&&key(link.a,link.b) !in retainedOldKeys
+  }
   val brokenDistances=links.filter{link->key(link.a,link.b) !in retainedOldKeys}.mapNotNull{link->val a=particles.firstOrNull{it.id==link.a};val b=particles.firstOrNull{it.id==link.b};if(a==null||b==null)null else kotlin.math.sqrt((a.x-b.x)*(a.x-b.x)+(a.y-b.y)*(a.y-b.y))}
   val averageBrokenDistance=if(brokenDistances.isEmpty())0f else brokenDistances.average().toFloat()
   val maxBrokenDistance=brokenDistances.maxOrNull()?:0f
