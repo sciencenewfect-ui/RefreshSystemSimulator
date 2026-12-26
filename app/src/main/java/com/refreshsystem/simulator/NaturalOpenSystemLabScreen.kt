@@ -103,7 +103,7 @@ private fun visibleFrameMotion(current:OpenSnapshot,previous:OpenSnapshot):Pair<
    val a=pts[link.a];val b=pts[link.b]
    if(a!=null&&b!=null){
     val oa=oldPts[link.a];val ob=oldPts[link.b]
-    drawLine(NAccent.copy(alpha=.42f),a,b,2.dp.toPx())
+    drawLine(Color(0xFF45E0C2).copy(alpha=.92f),a,b,2.8.dp.toPx())
     if(oa!=null&&ob!=null){
      val da=(a-oa).getDistance();val db=(b-ob).getDistance()
      val oldVector=ob-oa;val newVector=b-a
@@ -165,15 +165,16 @@ private fun visibleFrameMotion(current:OpenSnapshot,previous:OpenSnapshot):Pair<
   state.links.forEach{link->
    val a=pts[link.a];val b=pts[link.b]
    if(a!=null&&b!=null){
-    drawLine(NAccent.copy(alpha=.24f),a,b,.8.dp.toPx())
+    drawLine(Color(0xFF45E0C2).copy(alpha=.9f),a,b,1.8.dp.toPx())
    }
   }
   state.outgoingParticlesThisStep.forEach{p->drawCircle(Color(0xFFFF5252),4.dp.toPx(),outsidePoint(p.x,p.y))}; state.incomingParticlesThisStep.forEach{p->drawCircle(Color(0xFFB69CFF),4.5.dp.toPx(),outsidePoint(p.x,p.y))}; state.brokenLinksVisualThisStep.forEach{l->drawLine(Color(0xFFFF5252).copy(alpha=.95f),point(l.ax,l.ay),point(l.bx,l.by),2.dp.toPx(),pathEffect=androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(7f,5f)))}
   state.newLinksThisStep.forEach{link->val a=pts[link.a];val b=pts[link.b];if(a!=null&&b!=null){drawLine(Color(0xFFFF9F43),a,b,2.2.dp.toPx())}}
   state.particles.forEach{p->
    val point=pts[p.id]?:return@forEach
-   drawCircle(NAccent,5.2.dp.toPx(),point)
-   drawCircle(Color(0xFF071525).copy(alpha=.55f),1.4.dp.toPx(),point)
+   drawCircle(Color(0xFF45E0C2),6.dp.toPx(),point)
+   drawCircle(Color(0xFF071525),2.dp.toPx(),point)
+   drawContext.canvas.nativeCanvas.drawText(p.id.toString(),point.x+6.dp.toPx(),point.y-5.dp.toPx(),android.graphics.Paint().apply{color=android.graphics.Color.WHITE;textSize=8.dp.toPx();isAntiAlias=true})
   }
 
  }
