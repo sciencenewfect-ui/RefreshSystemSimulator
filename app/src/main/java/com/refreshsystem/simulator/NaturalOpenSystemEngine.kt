@@ -135,27 +135,26 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
       }
       val outLength=kotlin.math.sqrt(outX*outX+outY*outY).coerceAtLeast(.0001f)
       outX/=outLength;outY/=outLength
+      // Commit a local identity exchange at the selected Reaction Area.
+      // The incoming particle occupies the departing particle's reaction site;
+      // this preserves locality without imposing a global W-shape or motion.
       moved.removeAll{it.id==departing.id}
       val outgoing=departing.copy(x=departing.x+outX*.10f,y=departing.y+outY*.10f,
        vx=outX*.32f,vy=outY*.32f,age=0f)
       lastOutgoingParticles=lastOutgoingParticles+outgoing
       exited=1
 
-      // Entry is selected independently from Exit. It may join at another
-      // currently exposed local site; no fixed entry point or 1:1 site pairing.
-      val entryAnchor=moved.randomOrNull(random)?:departing
-      var inX=entryAnchor.x-(moved.map{it.x}.average().takeIf{it.isFinite()}?.toFloat()?:entryAnchor.x)
-      var inY=entryAnchor.y-(moved.map{it.y}.average().takeIf{it.isFinite()}?.toFloat()?:entryAnchor.y)
-      if(kotlin.math.abs(inX)+kotlin.math.abs(inY)<.0001f){inX=-outX;inY=-outY}
-      val inLength=kotlin.math.sqrt(inX*inX+inY*inY).coerceAtLeast(.0001f)
-      inX/=inLength;inY/=inLength
-      val incoming=particle(entryAnchor.x+inX*.012f,entryAnchor.y+inY*.012f,.4f).copy(
-       vx=-inX*.32f,vy=-inY*.32f,age=0f
+      // Local recovery: entry is initiated at the same reaction site, while
+      // its identity and subsequent links are new. The site may change on the
+      // next event because the vulnerable-site selection is recalculated.
+      val incoming=particle(departing.x,departing.y,.4f).copy(
+       vx=departing.vx,vy=departing.vy,age=0f
       )
+      replacementIds[departing.id]=incoming.id
       moved+=incoming
       lastIncomingParticles=lastIncomingParticles+incoming.copy(
-       x=entryAnchor.x+inX*.12f,y=entryAnchor.y+inY*.12f,
-       vx=-inX*.72f,vy=-inY*.72f,age=0f
+       x=departing.x+outX*.12f,y=departing.y+outY*.12f,
+       vx=-outX*.72f,vy=-outY*.72f,age=0f
       )
       entered=1
       replaced=1
