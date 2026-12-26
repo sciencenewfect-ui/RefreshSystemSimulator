@@ -111,7 +111,7 @@ private fun visibleFrameMotion(current:OpenSnapshot,previous:OpenSnapshot):Pair<
      val oldAngle=kotlin.math.atan2(oldVector.y,oldVector.x)
      val newAngle=kotlin.math.atan2(newVector.y,newVector.x)
      var angleChange=kotlin.math.abs(newAngle-oldAngle)
-     if(angleChange>Math.PI)angleChange=(2*Math.PI-angleChange)
+     if(angleChange>Math.PI.toFloat())angleChange=(2f*Math.PI.toFloat()-angleChange)
      val movement=(da+db)*.5f
      if(movement>.65f||lengthChange>.65f||angleChange>.012f){
       // Dashed grey = measured bond position half a second earlier.
