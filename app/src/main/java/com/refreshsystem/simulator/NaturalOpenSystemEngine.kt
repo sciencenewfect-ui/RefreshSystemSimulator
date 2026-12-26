@@ -250,7 +250,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
    val oldDx=beforeB.x-beforeA.x;val oldDy=beforeB.y-beforeA.y;val newDx=afterB.x-afterA.x;val newDy=afterB.y-afterA.y
    val oldLength=kotlin.math.sqrt(oldDx*oldDx+oldDy*oldDy);val newLength=kotlin.math.sqrt(newDx*newDx+newDy*newDy)
    val lengthDelta=kotlin.math.abs(newLength-oldLength)
-   var angleDelta=kotlin.math.abs(Math.toDegrees(kotlin.math.atan2(newDy,newDx)-kotlin.math.atan2(oldDy,oldDx)).toFloat())
+   var angleDelta=kotlin.math.abs(Math.toDegrees((kotlin.math.atan2(newDy,newDx)-kotlin.math.atan2(oldDy,oldDx)).toDouble()).toFloat())
    if(angleDelta>180f)angleDelta=360f-angleDelta
    retainedLengthDelta+=lengthDelta.toDouble();retainedAngleDelta+=angleDelta.toDouble();retainedGeometryCount++
    if(lengthDelta>.0015f||angleDelta>3f)geometryChangedCount++
