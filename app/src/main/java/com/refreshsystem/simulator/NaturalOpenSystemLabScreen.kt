@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import android.media.AudioFormat
@@ -155,7 +156,7 @@ private fun visibleFrameMotion(current:OpenSnapshot,previous:OpenSnapshot):Pair<
  }
 }
 @Composable private fun ZoomedPattern(state:OpenSnapshot){
- Canvas(Modifier.fillMaxWidth().height(260.dp).background(Color(0xFF0B1B2D),RoundedCornerShape(10.dp))){
+ Canvas(Modifier.fillMaxWidth().height(380.dp).background(Color(0xFF0B1B2D),RoundedCornerShape(10.dp))){
   // Open view without a fixed square, wall, or permanent outside reservoir.
   val pad=18.dp.toPx();val w=size.width-2*pad;val h=size.height-2*pad
   fun point(x:Float,y:Float)=Offset(pad+(x+1.25f)/2.5f*w,pad+(1.25f-y)/2.5f*h)
@@ -165,16 +166,16 @@ private fun visibleFrameMotion(current:OpenSnapshot,previous:OpenSnapshot):Pair<
   state.links.forEach{link->
    val a=pts[link.a];val b=pts[link.b]
    if(a!=null&&b!=null){
-    drawLine(Color(0xFF45E0C2).copy(alpha=.9f),a,b,1.8.dp.toPx())
+    drawLine(Color(0xFF45E0C2).copy(alpha=.95f),a,b,1.15.dp.toPx())
    }
   }
   state.outgoingParticlesThisStep.forEach{p->drawCircle(Color(0xFFFF5252),4.dp.toPx(),outsidePoint(p.x,p.y))}; state.incomingParticlesThisStep.forEach{p->drawCircle(Color(0xFFB69CFF),4.5.dp.toPx(),outsidePoint(p.x,p.y))}; state.brokenLinksVisualThisStep.forEach{l->drawLine(Color(0xFFFF5252).copy(alpha=.95f),point(l.ax,l.ay),point(l.bx,l.by),2.dp.toPx(),pathEffect=androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(7f,5f)))}
   state.newLinksThisStep.forEach{link->val a=pts[link.a];val b=pts[link.b];if(a!=null&&b!=null){drawLine(Color(0xFFFF9F43),a,b,2.2.dp.toPx())}}
   state.particles.forEach{p->
    val point=pts[p.id]?:return@forEach
-   drawCircle(Color(0xFF45E0C2),6.dp.toPx(),point)
+   drawCircle(Color(0xFF45E0C2),7.dp.toPx(),point)
    drawCircle(Color(0xFF071525),2.dp.toPx(),point)
-   drawContext.canvas.nativeCanvas.drawText(p.id.toString(),point.x+6.dp.toPx(),point.y-5.dp.toPx(),android.graphics.Paint().apply{color=android.graphics.Color.WHITE;textSize=8.dp.toPx();isAntiAlias=true})
+   drawContext.canvas.nativeCanvas.drawText(p.id.toString(),point.x+6.dp.toPx(),point.y-5.dp.toPx(),android.graphics.Paint().apply{color=android.graphics.Color.WHITE;textSize=9.dp.toPx();isAntiAlias=true})
   }
 
  }
