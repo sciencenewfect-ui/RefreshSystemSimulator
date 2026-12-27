@@ -194,13 +194,20 @@ private fun visibleFrameMotion(current:OpenSnapshot,previous:OpenSnapshot):Pair<
     val length=kotlin.math.sqrt(mx*mx+my*my).coerceAtLeast(.0001f)
     Offset(-my/length,mx/length)
    }else Offset(0f,-1f)
-   val side=if(p.id%2L==0L)1f else -1f
-   val tx=at.x+tangent.x*7.dp.toPx()*side+3.dp.toPx()
-   val ty=at.y+tangent.y*7.dp.toPx()*side-2.dp.toPx()
+   val slot=(p.id%4L).toInt()
+   val side=if(slot==0||slot==2)1f else -1f
+   val along=if(slot<2)-1f else 1f
+   val offset=(9f+(slot%2)*4f).dp.toPx()
+   val tx=at.x+tangent.x*offset*side+along*3.dp.toPx()
+   val ty=at.y+tangent.y*offset*side-2.dp.toPx()
    val label=p.id.toString()
-   val shadow=android.graphics.Paint().apply{color=android.graphics.Color.rgb(7,21,37);textSize=7.dp.toPx();isAntiAlias=true;style=android.graphics.Paint.Style.STROKE;strokeWidth=2.4f}
-   val ink=android.graphics.Paint().apply{color=android.graphics.Color.WHITE;textSize=7.dp.toPx();isAntiAlias=true;style=android.graphics.Paint.Style.FILL}
-   drawContext.canvas.nativeCanvas.drawText(label,tx,ty,shadow)
+   val textSize=5.4f.dp.toPx()
+   val ink=android.graphics.Paint().apply{color=android.graphics.Color.WHITE;textSize=textSize;isAntiAlias=true;style=android.graphics.Paint.Style.FILL}
+   val bounds=android.graphics.Rect()
+   ink.getTextBounds(label,0,label.length,bounds)
+   val bg=android.graphics.RectF(tx-2.dp.toPx(),ty-bounds.height()-2.dp.toPx(),tx+bounds.width()+2.dp.toPx(),ty+2.dp.toPx())
+   val plate=android.graphics.Paint().apply{color=android.graphics.Color.rgb(7,21,37);isAntiAlias=true;style=android.graphics.Paint.Style.FILL}
+   drawContext.canvas.nativeCanvas.drawRoundRect(bg,2.dp.toPx(),2.dp.toPx(),plate)
    drawContext.canvas.nativeCanvas.drawText(label,tx,ty,ink)
   }
   state.outgoingParticlesThisStep.forEach{p->drawCircle(Color(0xFFFF5252),4.dp.toPx(),point(p.x,p.y))}
