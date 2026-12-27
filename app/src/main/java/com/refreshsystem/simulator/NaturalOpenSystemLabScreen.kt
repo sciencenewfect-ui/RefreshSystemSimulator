@@ -29,7 +29,7 @@ import kotlinx.coroutines.withContext
 private val NBg=Color(0xFF091321); private val NPanel=Color(0xFF142338); private val NAccent=Color(0xFF55E6D0); private val NMuted=Color(0xFFA5B6C9)
 @Composable fun NaturalOpenSystemLabScreen(){
  val engine=remember{NaturalOpenSystemEngine()};val internalWorldEngine=remember{InternalWorldEngine()};var internalWorldState by remember{mutableStateOf(internalWorldEngine.snapshot())};var state by remember{mutableStateOf(engine.snapshot())};var previousState by remember{mutableStateOf(state)};var motionReference by remember{mutableStateOf(state)};var running by remember{mutableStateOf(true)};var stepsPerFrame by remember{mutableFloatStateOf(1f)};var vibrationAudioOn by remember{mutableStateOf(false)};var refreshEnabled by remember{mutableStateOf(true)};val latestMetrics by rememberUpdatedState(state.metrics);val latestState by rememberUpdatedState(state);val latestStepsPerFrame by rememberUpdatedState(stepsPerFrame);val latestRunning by rememberUpdatedState(running)
- LaunchedEffect(running,stepsPerFrame){var stepAccumulator=0f;while(running){stepAccumulator=(stepAccumulator+stepsPerFrame).coerceAtMost(4f);val substeps=stepAccumulator.toInt().coerceAtMost(4);stepAccumulator-=substeps;if(substeps>0){val nextState=withContext(Dispatchers.Default){var result=engine.snapshot();repeat(substeps){result=engine.step(.016f)};result};previousState=state;state=nextState};delay(16L)}}
+ LaunchedEffect(running){var stepAccumulator=0f;while(running){stepAccumulator=(stepAccumulator+latestStepsPerFrame).coerceAtMost(2f);val substeps=stepAccumulator.toInt().coerceAtMost(2);stepAccumulator-=substeps;if(substeps>0){val nextState=withContext(Dispatchers.Default){var result=engine.snapshot();repeat(substeps){result=engine.step(.016f)};result};previousState=state;state=nextState};delay(16L)}}
  LaunchedEffect(running){while(running){delay(500L);motionReference=latestState}}
  LaunchedEffect(vibrationAudioOn){
   if(vibrationAudioOn){
@@ -202,7 +202,7 @@ private fun visibleFrameMotion(current:OpenSnapshot,previous:OpenSnapshot):Pair<
    val ty=at.y+tangent.y*offset*side-2.dp.toPx()
    val label=p.id.toString()
    val textSize=5.4f.dp.toPx()
-   val ink=android.graphics.Paint().apply{color=android.graphics.Color.WHITE;textSize=textSize;isAntiAlias=true;style=android.graphics.Paint.Style.FILL}
+   val ink=android.graphics.Paint().apply{color=android.graphics.Color.WHITE;this.textSize=textSize;isAntiAlias=true;style=android.graphics.Paint.Style.FILL}
    val bounds=android.graphics.Rect()
    ink.getTextBounds(label,0,label.length,bounds)
    val bg=android.graphics.RectF(tx-2.dp.toPx(),ty-bounds.height()-2.dp.toPx(),tx+bounds.width()+2.dp.toPx(),ty+2.dp.toPx())
