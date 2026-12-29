@@ -34,7 +34,7 @@ import kotlin.math.sqrt
  * semantic interpretations of the external world.
  */
 @Composable
-fun ExternalWorldInputPanel(openMetrics: OpenMetrics, onObservation: (WorldObservation) -> Unit) {
+fun ExternalWorldInputPanel(openSnapshot: OpenSnapshot, onObservation: (WorldObservation) -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var active by remember { mutableStateOf(false) }
@@ -50,7 +50,7 @@ fun ExternalWorldInputPanel(openMetrics: OpenMetrics, onObservation: (WorldObser
     var status by remember { mutableStateOf("कैमरा और माइक्रोफोन बंद हैं।") }
     var previewView by remember { mutableStateOf<PreviewView?>(null) }
     var useFrontCamera by remember { mutableStateOf(false) }
-    val latestMetrics by rememberUpdatedState(openMetrics)
+    val latestSnapshot by rememberUpdatedState(openSnapshot)
     val latestObservationCallback by rememberUpdatedState(onObservation)
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         cameraGranted = result[Manifest.permission.CAMERA] == true
@@ -96,8 +96,9 @@ fun ExternalWorldInputPanel(openMetrics: OpenMetrics, onObservation: (WorldObser
                                 brightness = value
                                 visualChange = if (previous < 0f) 0f else kotlin.math.abs(value - previous)
                                 previous = value
-                                val m = latestMetrics
-                                latestObservationCallback(WorldObservation(value, visualChange, soundLevel, m.inside.toFloat(), m.patternWidth, m.patternHeight, m.systemCenterX, m.systemCenterY, m.refreshedPercent))
+                                val s = latestSnapshot
+                                val m = s.metrics
+                                latestObservationCallback(WorldObservation(value, visualChange, soundLevel, m.inside.toFloat(), m.patternWidth, m.patternHeight, m.systemCenterX, m.systemCenterY, m.refreshedPercent, android.os.SystemClock.elapsedRealtimeNanos(), m.links, m.patternInternalRearrangementPerStep, m.topologyRenewalPercent, s.particles.toList(), s.links.toList()))
                             }
                         }
                     } finally { image.close() }
@@ -142,8 +143,9 @@ fun ExternalWorldInputPanel(openMetrics: OpenMetrics, onObservation: (WorldObser
                                 sum += v * v
                             }
                             soundLevel = sqrt(sum / read).toFloat()
-                            val m = latestMetrics
-                            latestObservationCallback(WorldObservation(brightness, visualChange, soundLevel, m.inside.toFloat(), m.patternWidth, m.patternHeight, m.systemCenterX, m.systemCenterY, m.refreshedPercent))
+                            val s = latestSnapshot
+                            val m = s.metrics
+                            latestObservationCallback(WorldObservation(brightness, visualChange, soundLevel, m.inside.toFloat(), m.patternWidth, m.patternHeight, m.systemCenterX, m.systemCenterY, m.refreshedPercent, android.os.SystemClock.elapsedRealtimeNanos(), m.links, m.patternInternalRearrangementPerStep, m.topologyRenewalPercent, s.particles.toList(), s.links.toList()))
                         }
                         delay(80)
                     }
