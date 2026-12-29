@@ -240,6 +240,17 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
    .filter{it.age<.45f}
   lastIncomingParticles=lastIncomingParticles.filter{it.age<.42f}
   particles.clear();particles.addAll(moved)
+  // Keep each independently tracked Reaction Area attached to its local
+  // constituent as the system moves. If that anchor is refreshed, transfer
+  // the area's identity to the incoming constituent at the same local site.
+  // Areas whose anchor genuinely disappears become inactive; they are not
+  // pulled toward a replacement elsewhere in the pattern.
+  val liveAreaParticles=particles.associateBy{it.id}
+  reactionAreas=reactionAreas.mapNotNull{area->
+   val mappedAnchor=replacementIds[area.anchorId]?:area.anchorId
+   val localAnchor=liveAreaParticles[mappedAnchor]?:return@mapNotNull null
+   area.copy(anchorId=localAnchor.id,x=localAnchor.x,y=localAnchor.y,active=true)
+  }.distinctBy{it.anchorId}
   // Refresh से बदले गए कण पुराने संबंध को विरासत में नहीं लेते।
   // पुराने ID मौजूद हों और दूरी सीमा में हो, तभी पुराना संबंध जारी रहता है।
   val next=mutableListOf<OpenLink>()
