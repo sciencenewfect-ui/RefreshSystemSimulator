@@ -26,10 +26,19 @@ data class WorldObservation(
 )
 
 /** A bounded, in-memory observation log for the current experiment session. */
+data class SignalCorrelation(
+    val sampleCount: Int = 0,
+    val visualVsRearrangement: Float? = null,
+    val soundVsRearrangement: Float? = null,
+    val visualVsTopologyRenewal: Float? = null,
+    val soundVsTopologyRenewal: Float? = null
+)
+
 data class InternalWorldSnapshot(
     val samples: List<WorldObservation> = emptyList(),
     val observations: Long = 0,
-    val latest: WorldObservation? = null
+    val latest: WorldObservation? = null,
+    val correlation: SignalCorrelation = SignalCorrelation()
 )
 
 /**
@@ -64,9 +73,37 @@ class InternalWorldEngine(private val maxSamples: Int = 1200) {
         return buildSnapshot()
     }
 
-    private fun buildSnapshot() = InternalWorldSnapshot(
-        samples = samples.toList(),
-        observations = totalObservations,
-        latest = samples.lastOrNull()
-    )
+    private fun buildSnapshot(): InternalWorldSnapshot {
+        val recorded = samples.toList()
+        fun correlation(x: List<Float>, y: List<Float>): Float? {
+            if (x.size != y.size || x.size < 3) return null
+            val mx = x.average()
+            val my = y.average()
+            var numerator = 0.0
+            var xx = 0.0
+            var yy = 0.0
+            for (i in x.indices) {
+                val dx = x[i] - mx
+                val dy = y[i] - my
+                numerator += dx * dy
+                xx += dx * dx
+                yy += dy * dy
+            }
+            val denominator = kotlin.math.sqrt(xx * yy)
+            return if (denominator <= 1e-12) null else (numerator / denominator).toFloat().coerceIn(-1f, 1f)
+        }
+        val relation = SignalCorrelation(
+            sampleCount = recorded.size,
+            visualVsRearrangement = correlation(recorded.map { it.visualChange }, recorded.map { it.internalRearrangement }),
+            soundVsRearrangement = correlation(recorded.map { it.soundLevel }, recorded.map { it.internalRearrangement }),
+            visualVsTopologyRenewal = correlation(recorded.map { it.visualChange }, recorded.map { it.topologyRenewalPercent }),
+            soundVsTopologyRenewal = correlation(recorded.map { it.soundLevel }, recorded.map { it.topologyRenewalPercent })
+        )
+        return InternalWorldSnapshot(
+            samples = recorded,
+            observations = totalObservations,
+            latest = recorded.lastOrNull(),
+            correlation = relation
+        )
+    }
 }
