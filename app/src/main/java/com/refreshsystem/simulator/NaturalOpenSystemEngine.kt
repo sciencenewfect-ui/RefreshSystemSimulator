@@ -147,18 +147,30 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
      val ranked=candidates.sortedBy{it.second}
      val vulnerableCount=maxOf(1,(ranked.size*.30f).toInt())
      val vulnerable=ranked.take(vulnerableCount)
-     // Track several spatially separated local reaction areas from current
-     // vulnerability; no W-coordinate or permanent anchor is prescribed.
+     // Maintain a small distributed set of local reaction areas across
+     // exchanges. Existing areas keep their local identity while their anchor
+     // remains present; new areas emerge only from spatially separated
+     // vulnerable sites. No fixed W coordinates or global area controller.
      val selectedAreas=mutableListOf<ReactionArea>()
+     val movedById=moved.associateBy{it.id}
+     for(previousArea in reactionAreas){
+      if(selectedAreas.size>=4)break
+      val anchor=movedById[previousArea.anchorId]?:continue
+      val score=vulnerable.firstOrNull{it.first.id==anchor.id}?.second?:previousArea.vulnerability
+      selectedAreas+=ReactionArea(anchor.id,anchor.x,anchor.y,score,true)
+     }
      for((candidate,score) in vulnerable){
       if(selectedAreas.size>=4)break
       if(selectedAreas.none{area->
        val dx=area.x-candidate.x;val dy=area.y-candidate.y
        dx*dx+dy*dy<.12f*.12f
-      })selectedAreas+=ReactionArea(candidate.id,candidate.x,candidate.y,score)
+      })selectedAreas+=ReactionArea(candidate.id,candidate.x,candidate.y,score,true)
      }
      reactionAreas=selectedAreas
-     val areaAnchors=selectedAreas.mapNotNull{area->vulnerable.firstOrNull{it.first.id==area.anchorId}?.first}
+     // An exchange is selected from the active local areas, not from a
+     // single permanently privileged site. Each area's anchor is independently
+     // retained or replaced as the local structure evolves.
+     val areaAnchors=selectedAreas.mapNotNull{area->movedById[area.anchorId]}
      val departing=(areaAnchors.ifEmpty{vulnerable.map{it.first}}).randomOrNull(random)
      if(departing!=null){
       // Exit direction follows the constituent's own motion. If it is nearly
