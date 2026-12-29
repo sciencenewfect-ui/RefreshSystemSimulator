@@ -2,7 +2,7 @@ package com.refreshsystem.simulator
 
 import kotlin.random.Random
 
-data class OpenParticle(val id:Long,val x:Float,val y:Float,val vx:Float,val vy:Float,val energy:Float,val age:Float)
+data class OpenParticle(val id:Long,val x:Float,val y:Float,val vx:Float,val vy:Float,val energy:Float,val age:Float,val charge:Float=0f)
 data class OpenLink(val a:Long,val b:Long,val restLength:Float=.028f)
 data class BrokenLinkVisual(val ax:Float,val ay:Float,val bx:Float,val by:Float)
 data class RefreshLinkVisual(val oldAx:Float,val oldAy:Float,val oldBx:Float,val oldBy:Float,val newAx:Float,val newAy:Float,val newBx:Float,val newBy:Float)
@@ -76,14 +76,30 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
    }
    p.id to (fx to fy)
   }
+  // Independent electrostatic-like interaction. Charge is a particle property;
+  // this pair force is computed separately from bonds and excluded-volume contact,
+  // then the independent force contributions are summed only at motion integration.
+  // The softened, short-range coefficient keeps this exploratory term bounded.
+  val electricForces=particles.associate{p->
+   var fx=0f;var fy=0f
+   for(q in particles){if(q.id==p.id)continue
+    val dx=q.x-p.x;val dy=q.y-p.y;val d2=dx*dx+dy*dy
+    if(d2>1e-8f&&d2<.30f*.30f){
+     val d=kotlin.math.sqrt(d2)
+     val magnitude=(-.000012f*p.charge*q.charge/(d2+.0004f)).coerceIn(-.008f,.008f)
+     fx+=(dx/d)*magnitude;fy+=(dy/d)*magnitude
+    }
+   }
+   p.id to (fx to fy)
+  }
   // No imposed collective translation or rotation during refresh.
   // Observe any shared motion or rotation that emerges from local forces,
   // particle motion, link changes and the paired Exit+Entry exchange.
   particles.forEachIndexed{particleIndex,p->
    val drive=(storedEnergy/90f).coerceIn(0f,1.2f); val jitter=if(storedEnergy>.05f).006f else .003f
-   val force=localForces[p.id]?: (0f to 0f);val bondForce=linkForces[p.id]?: (0f to 0f)
-   val vx=(p.vx+(force.first+bondForce.first)*dt+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.55f,.55f)
-   val vy=(p.vy+(force.second+bondForce.second)*dt+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.18f,.18f)
+   val force=localForces[p.id]?: (0f to 0f);val bondForce=linkForces[p.id]?: (0f to 0f);val electric=electricForces[p.id]?: (0f to 0f)
+   val vx=(p.vx+(force.first+bondForce.first+electric.first)*dt+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.55f,.55f)
+   val vy=(p.vy+(force.second+bondForce.second+electric.second)*dt+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.18f,.18f)
    // No independent vibration force: motion must emerge from the shared
    // refresh transaction, existing interactions and changing links.
    val nx=p.x+(vx+driftX)*dt
@@ -401,7 +417,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
  private fun occupiedCells(group:List<OpenParticle>):Set<Int>{val cells=mutableSetOf<Int>();group.forEach{p->val gx=(((p.x+1f)*10f).toInt()).coerceIn(0,19);val gy=(((p.y+1f)*10f).toInt()).coerceIn(0,19);cells+=gy*20+gx};return cells}
  private fun occupiedCellCenter(cells:Set<Int>):Pair<Float,Float>?=if(cells.isEmpty())null else ((cells.sumOf{((it%20)+.5).toDouble()}/cells.size/10.0)-1.0).toFloat() to ((cells.sumOf{((it/20)+.5).toDouble()}/cells.size/10.0)-1.0).toFloat()
  private fun centroid(group:List<OpenParticle>):Pair<Float,Float>?=if(group.isEmpty())null else (group.sumOf{it.x.toDouble()}/group.size).toFloat() to (group.sumOf{it.y.toDouble()}/group.size).toFloat()
- private fun particle(x:Float,y:Float,e:Float)=OpenParticle(nextId++,x,y,(random.nextFloat()-.5f)*.04f,(random.nextFloat()-.5f)*.04f,e,0f)
+ private fun particle(x:Float,y:Float,e:Float)=OpenParticle(nextId++,x,y,(random.nextFloat()-.5f)*.04f,(random.nextFloat()-.5f)*.04f,e,0f,if(nextId%2L==0L).35f else -.35f)
  private fun key(a:Long,b:Long):Long{val lo=minOf(a,b);val hi=maxOf(a,b);return(lo shl 32)or(hi and 0xffffffffL)}
  private fun components(ids:List<Long>,edges:List<OpenLink>):List<Set<Long>>{val adj=ids.associateWith{mutableSetOf<Long>()}.toMutableMap();edges.forEach{if(it.a in adj&&it.b in adj){adj.getValue(it.a).add(it.b);adj.getValue(it.b).add(it.a)}};val seen=mutableSetOf<Long>();val result=mutableListOf<Set<Long>>();ids.forEach{start->if(seen.add(start)){val stack=ArrayDeque<Long>();val group=mutableSetOf<Long>();stack.add(start);while(stack.isNotEmpty()){val id=stack.removeLast();group.add(id);adj[id].orEmpty().forEach{if(seen.add(it))stack.add(it)}};result+=group}};return result}
  private fun largest(ids:List<Long>,edges:List<OpenLink>)=components(ids,edges).maxByOrNull{it.size}?:emptySet()
