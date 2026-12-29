@@ -91,8 +91,11 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
    // Keep the particle's position governed only by its own velocity
    // and local interaction forces. Collective motion/rotation is measured,
    // never injected as a predetermined refresh response.
-   val refreshX=0f
-   val refreshY=0f
+   // Record the actual displacement produced by this integration step.
+   // Previously these values were hard-coded to zero, which made the
+   // refresh-displacement metrics report no movement even when particles moved.
+   val refreshX=nx-p.x
+   val refreshY=ny-p.y
    val refreshedX=nx
    val refreshedY=ny
    // Keep particles inside the observation domain during ordinary motion.
