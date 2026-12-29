@@ -158,10 +158,12 @@ private fun visibleFrameMotion(current:OpenSnapshot,previous:OpenSnapshot):Pair<
 @Composable private fun ZoomedPattern(state:OpenSnapshot,previous:OpenSnapshot){
  Canvas(Modifier.fillMaxWidth().height(420.dp).background(Color(0xFF0B1B2D),RoundedCornerShape(10.dp))){
   val pad=28.dp.toPx()
-  val minX=(state.particles.minOfOrNull{it.x}?:-1f)
-  val maxX=(state.particles.maxOfOrNull{it.x}?:1f)
-  val minY=(state.particles.minOfOrNull{it.y}?:-1f)
-  val maxY=(state.particles.maxOfOrNull{it.y}?:1f)
+  // Shared previous/current frame: current-only auto-fit hides whole-pattern translation.
+  val allParticles=previous.particles+state.particles
+  val minX=(allParticles.minOfOrNull{it.x}?:-1f)
+  val maxX=(allParticles.maxOfOrNull{it.x}?:1f)
+  val minY=(allParticles.minOfOrNull{it.y}?:-1f)
+  val maxY=(allParticles.maxOfOrNull{it.y}?:1f)
   val spanX=(maxX-minX).coerceAtLeast(.08f)
   val spanY=(maxY-minY).coerceAtLeast(.08f)
   val scale=minOf((size.width-2*pad)/spanX,(size.height-2*pad)/spanY)
@@ -172,26 +174,25 @@ private fun visibleFrameMotion(current:OpenSnapshot,previous:OpenSnapshot):Pair<
   val neighbors=state.links.flatMap{listOf(it.a to it.b,it.b to it.a)}.groupBy({it.first},{it.second})
   // Draw each actual live bond first, as a thin line, so adjacent nodes do not merge into a solid W.
   val previousParticles=previous.particles.associateBy{it.id}
+  // Show old and current geometry for every continuing bond, including subtle movement.
   state.links.forEach{link->
    val a=pts[link.a];val b=pts[link.b]
    if(a!=null&&b!=null){
     val oldA=previousParticles[link.a]?.let{point(it.x,it.y)}
     val oldB=previousParticles[link.b]?.let{point(it.x,it.y)}
     if(oldA!=null&&oldB!=null){
-     val moveA=(a-oldA).getDistance()
-     val moveB=(b-oldB).getDistance()
-     val oldLength=(oldB-oldA).getDistance()
-     val newLength=(b-a).getDistance()
-     val stretch=kotlin.math.abs(newLength-oldLength)
-     if(moveA>.35f||moveB>.35f||stretch>.25f){
-      drawLine(Color(0xFF8996A8).copy(alpha=.72f),oldA,oldB,1.1.dp.toPx(),pathEffect=androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(4f,3f)))
-      drawLine(Color(0xFFFFD27A),oldA,a,1.2.dp.toPx())
-      drawLine(Color(0xFFFFD27A),oldB,b,1.2.dp.toPx())
-      drawCircle(Color(0xFFFFD27A),2.1.dp.toPx(),a)
-      drawCircle(Color(0xFFFFD27A),2.1.dp.toPx(),b)
-     }
+     drawLine(Color(0xFF8996A8).copy(alpha=.9f),oldA,oldB,2.dp.toPx(),pathEffect=androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5f,4f)))
+     drawLine(Color(0xFFFFD27A),oldA,a,1.8.dp.toPx())
+     drawLine(Color(0xFFFFD27A),oldB,b,1.8.dp.toPx())
+     drawCircle(Color(0xFFFFD27A),3.dp.toPx(),oldA)
+     drawCircle(Color(0xFFFFD27A),3.dp.toPx(),oldB)
+     drawCircle(Color(0xFFFFF0C2),2.dp.toPx(),a)
+     drawCircle(Color(0xFFFFF0C2),2.dp.toPx(),b)
+     val oldMid=Offset((oldA.x+oldB.x)*.5f,(oldA.y+oldB.y)*.5f)
+     val newMid=Offset((a.x+b.x)*.5f,(a.y+b.y)*.5f)
+     drawLine(Color(0xFFFFB84D),oldMid,newMid,2.dp.toPx())
     }
-    drawLine(Color(0xFF64DCC6).copy(alpha=.96f),a,b,1.35.dp.toPx())
+    drawLine(Color(0xFF64DCC6).copy(alpha=.98f),a,b,1.7.dp.toPx())
    }
   }
   state.brokenLinksVisualThisStep.forEach{edge->
