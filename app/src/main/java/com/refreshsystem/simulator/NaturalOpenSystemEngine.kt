@@ -162,9 +162,34 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
       // Local recovery: entry is initiated at the same reaction site, while
       // its identity and subsequent links are new. The site may change on the
       // next event because the vulnerable-site selection is recalculated.
+      // Entry is an open-system momentum exchange, not a perfectly
+      // motion-matched identity swap. Give the incoming particle a small,
+      // bounded environment-relative velocity difference. The resulting
+      // spring response is local and may propagate only through real links.
+      val exchangeVx=(random.nextFloat()-.5f)*.12f
+      val exchangeVy=(random.nextFloat()-.5f)*.12f
       val incoming=particle(departing.x,departing.y,.4f).copy(
-       vx=departing.vx,vy=departing.vy,age=0f
+       vx=(departing.vx+exchangeVx).coerceIn(-.55f,.55f),
+       vy=(departing.vy+exchangeVy).coerceIn(-.18f,.18f),age=0f
       )
+      // The entry perturbs only the departing particle's surviving neighbours.
+      // Their response is distributed locally; no global vibration/translation
+      // is imposed and distant links receive no direct impulse.
+      val localNeighbours=neighbours.distinctBy{it.id}
+      if(localNeighbours.isNotEmpty()){
+       val recoilX=-exchangeVx/localNeighbours.size
+       val recoilY=-exchangeVy/localNeighbours.size
+       for(neighbour in localNeighbours){
+        val index=moved.indexOfFirst{it.id==neighbour.id}
+        if(index>=0){
+         val current=moved[index]
+         moved[index]=current.copy(
+          vx=(current.vx+recoilX).coerceIn(-.55f,.55f),
+          vy=(current.vy+recoilY).coerceIn(-.18f,.18f)
+         )
+        }
+       }
+      }
       replacementIds[departing.id]=incoming.id
       moved+=incoming
       lastIncomingParticles=lastIncomingParticles+incoming.copy(
