@@ -147,16 +147,18 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
      val ranked=candidates.sortedBy{it.second}
      val vulnerableCount=maxOf(1,(ranked.size*.30f).toInt())
      val vulnerable=ranked.take(vulnerableCount)
-     // Maintain a small distributed set of local reaction areas across
-     // exchanges. Existing areas keep their local identity while their anchor
-     // remains present; new areas emerge only from spatially separated
-     // vulnerable sites. No fixed W coordinates or global area controller.
+     // Re-evaluate the distributed Reaction Areas from the current local
+     // vulnerability field at every exchange. An old area remains active only
+     // while its anchor is still a current vulnerable candidate; otherwise it
+     // becomes inactive and a separated candidate may establish a new area.
+     // This prevents stale areas from remaining permanently privileged.
      val selectedAreas=mutableListOf<ReactionArea>()
      val movedById=moved.associateBy{it.id}
+     val currentVulnerability=vulnerable.associate{it.first.id to it.second}
      for(previousArea in reactionAreas){
       if(selectedAreas.size>=4)break
       val anchor=movedById[previousArea.anchorId]?:continue
-      val score=vulnerable.firstOrNull{it.first.id==anchor.id}?.second?:previousArea.vulnerability
+      val score=currentVulnerability[anchor.id]?:continue
       selectedAreas+=ReactionArea(anchor.id,anchor.x,anchor.y,score,true)
      }
      for((candidate,score) in vulnerable){
