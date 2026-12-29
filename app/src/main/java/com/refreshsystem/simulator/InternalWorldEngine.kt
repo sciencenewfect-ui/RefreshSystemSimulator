@@ -92,12 +92,30 @@ class InternalWorldEngine(private val maxSamples: Int = 1200) {
             val denominator = kotlin.math.sqrt(xx * yy)
             return if (denominator <= 1e-12) null else (numerator / denominator).toFloat().coerceIn(-1f, 1f)
         }
+        // Measure connection turnover directly between consecutive recorded
+        // snapshots. A per-frame link-event percentage can remain zero when
+        // exchanges preserve the same edges, even though particle identities
+        // and their relationships may have changed between sensor samples.
+        // This snapshot-to-snapshot metric is an observational proxy only.
+        fun connectionTurnover(previous: WorldObservation, current: WorldObservation): Float {
+            fun edgeKey(link: OpenLink): Pair<Long, Long> =
+                if (link.a <= link.b) link.a to link.b else link.b to link.a
+            val before = previous.connectionState.map(::edgeKey).toSet()
+            val after = current.connectionState.map(::edgeKey).toSet()
+            val union = before union after
+            if (union.isEmpty()) return 0f
+            val changed = (before - after).size + (after - before).size
+            return changed.toFloat() * 100f / union.size.toFloat()
+        }
+        val topologyChanges = recorded.mapIndexed { index, sample ->
+            if (index == 0) 0f else connectionTurnover(recorded[index - 1], sample)
+        }
         val relation = SignalCorrelation(
             sampleCount = recorded.size,
             visualVsRearrangement = correlation(recorded.map { it.visualChange }, recorded.map { it.internalRearrangement }),
             soundVsRearrangement = correlation(recorded.map { it.soundLevel }, recorded.map { it.internalRearrangement }),
-            visualVsTopologyRenewal = correlation(recorded.map { it.visualChange }, recorded.map { it.topologyRenewalPercent }),
-            soundVsTopologyRenewal = correlation(recorded.map { it.soundLevel }, recorded.map { it.topologyRenewalPercent })
+            visualVsTopologyRenewal = correlation(recorded.map { it.visualChange }, topologyChanges),
+            soundVsTopologyRenewal = correlation(recorded.map { it.soundLevel }, topologyChanges)
         )
         return InternalWorldSnapshot(
             samples = recorded,
