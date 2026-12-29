@@ -96,12 +96,15 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
   // Observe any shared motion or rotation that emerges from local forces,
   // particle motion, link changes and the paired Exit+Entry exchange.
   particles.forEachIndexed{particleIndex,p->
-   val drive=(storedEnergy/90f).coerceIn(0f,1.2f); val jitter=if(storedEnergy>.05f).006f else .003f
+   val drive=(storedEnergy/90f).coerceIn(0f,1.2f); val localThermalEnergy=(p.energy+storedEnergy/particles.size.coerceAtLeast(1)).coerceIn(0f,2f); val thermalAmplitude=(.0015f+kotlin.math.sqrt(localThermalEnergy)*.0035f).coerceAtMost(.0065f)
    val force=localForces[p.id]?: (0f to 0f);val bondForce=linkForces[p.id]?: (0f to 0f);val electric=electricForces[p.id]?: (0f to 0f)
-   val vx=(p.vx+(force.first+bondForce.first+electric.first)*dt+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.55f,.55f)
+   val vx=(p.vx+(force.first+bondForce.first+electric.first)*dt+(random.nextFloat()-.5f)*thermalAmplitude*dt).coerceIn(-.55f,.55f)
    val vy=(p.vy+(force.second+bondForce.second+electric.second)*dt+(random.nextFloat()-.5f)*jitter*dt).coerceIn(-.18f,.18f)
-   // No independent vibration force: motion must emerge from the shared
-   // refresh transaction, existing interactions and changing links.
+   // Independent thermal-like fluctuation: each particle receives a small
+   // stochastic impulse scaled by its local energy and the shared energy pool.
+   // This is an exploratory Brownian-style term, not a calibrated temperature
+   // or molecular collision model. It is not coupled to W geometry or refresh site.
+   // No imposed collective vibration or translation is applied.
    val nx=p.x+(vx+driftX)*dt
    val ny=p.y+(vy+driftY)*dt
    // Keep the particle's position governed only by its own velocity
