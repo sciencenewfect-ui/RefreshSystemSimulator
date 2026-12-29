@@ -16,7 +16,13 @@ data class WorldObservation(
     val openHeight: Float,
     val openCenterX: Float,
     val openCenterY: Float,
-    val openRefreshPercent: Float
+    val openRefreshPercent: Float,
+    val timestampNanos: Long,
+    val openLinks: Int,
+    val internalRearrangement: Float,
+    val topologyRenewalPercent: Float,
+    val particleState: List<OpenParticle>,
+    val connectionState: List<OpenLink>
 )
 
 /** A bounded, in-memory observation log for the current experiment session. */
@@ -32,7 +38,7 @@ data class InternalWorldSnapshot(
  * The class name is retained to avoid breaking the existing screen wiring,
  * but it does not simulate or claim to create an Internal World.
  */
-class InternalWorldEngine(private val maxSamples: Int = 5000) {
+class InternalWorldEngine(private val maxSamples: Int = 1200) {
     private val samples = ArrayDeque<WorldObservation>()
     private var totalObservations = 0L
 
