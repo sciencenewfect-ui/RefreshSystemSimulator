@@ -47,6 +47,7 @@ fun OpenSystemSimulationLabScreen() {
     var refresh by remember { mutableStateOf(true) }
     var decay by remember { mutableStateOf(false) }
     var running by remember { mutableStateOf(false) }
+    var fastMode by remember { mutableStateOf(false) }
     var phase by remember { mutableIntStateOf(0) }
     var cycle by remember { mutableIntStateOf(0) }
 
@@ -84,37 +85,49 @@ fun OpenSystemSimulationLabScreen() {
         }
     }
 
-    fun runCycle() {
-        snapshot = engine.step(
-            externalFeatures = inputFeatures(),
-            internalRefreshEnabled = refresh,
-            naturalDecayEnabled = decay
-        )
+    fun runCycles(count: Int) {
+        var latest = snapshot
+        val added = ArrayList<ResearchCycle>(count)
 
-        cycle++
-        phase++
-
-        history = (
-            history + ResearchCycle(
-                seed = seed,
-                conditionId = 0,
-                cycle = cycle,
-                external = external,
-                refresh = refresh,
-                decay = decay,
-                stability = snapshot.dynamicStability,
-                memory = snapshot.memoryRetention,
-                continuity = snapshot.identityContinuity,
-                network = snapshot.networkStrength,
-                patternChange = snapshot.patternChange
+        repeat(count) {
+            latest = engine.step(
+                externalFeatures = inputFeatures(),
+                internalRefreshEnabled = refresh,
+                naturalDecayEnabled = decay
             )
-        ).takeLast(5000)
+
+            cycle++
+            phase++
+
+            added.add(
+                ResearchCycle(
+                    seed = seed,
+                    conditionId = 0,
+                    cycle = cycle,
+                    external = external,
+                    refresh = refresh,
+                    decay = decay,
+                    stability = latest.dynamicStability,
+                    memory = latest.memoryRetention,
+                    continuity = latest.identityContinuity,
+                    network = latest.networkStrength,
+                    patternChange = latest.patternChange
+                )
+            )
+        }
+
+        snapshot = latest
+        history = (history + added).takeLast(5000)
     }
 
-    LaunchedEffect(running, external, refresh, decay) {
+    fun runCycle() = runCycles(1)
+
+    LaunchedEffect(running, fastMode, external, refresh, decay) {
         while (running) {
-            runCycle()
-            delay(350)
+            // Fast Mode executes the same engine step repeatedly.
+            // It does not change any per-cycle model parameters.
+            runCycles(if (fastMode) 100 else 1)
+            delay(if (fastMode) 100L else 350L)
         }
     }
 
@@ -164,6 +177,9 @@ fun OpenSystemSimulationLabScreen() {
             }
             ControlSwitch("Natural Decay", decay) {
                 decay = it
+            }
+            ControlSwitch("Fast Mode (100 cycles/batch)", fastMode) {
+                fastMode = it
             }
         }
 
