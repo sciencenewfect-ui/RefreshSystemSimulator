@@ -152,7 +152,8 @@ private fun visibleFrameMotion(current:OpenSnapshot,previous:OpenSnapshot):Pair<
   state.brokenLinksVisualThisStep.forEach{l->drawLine(Color(0xFFFF5252),mapPoint(l.ax,l.ay),mapPoint(l.bx,l.by),2.dp.toPx(),pathEffect=androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(7f,5f)))}
   state.newLinksThisStep.forEach{l->val a=pts[l.a];val b=pts[l.b];if(a!=null&&b!=null)drawLine(Color(0xFFFF9F43),a,b,2.5.dp.toPx())}
   state.particles.forEach{p->val point=pts[p.id]?:return@forEach;drawCircle(if(oldById[p.id]==null||p.age<1.2f)Color(0xFFB69CFF) else NAccent,5.8.dp.toPx(),point);drawCircle(Color(0xFF071525).copy(alpha=.65f),1.7.dp.toPx(),point)}
-  val center=Offset(left+w*.5f,top+h*.5f);drawCircle(Color.White,7.dp.toPx(),center,style=Stroke(2.dp.toPx()));drawLine(Color.White,Offset(center.x-12.dp.toPx(),center.y),Offset(center.x+12.dp.toPx(),center.y),2.dp.toPx());drawLine(Color.White,Offset(center.x,center.y-12.dp.toPx()),Offset(center.x,center.y+12.dp.toPx()),2.dp.toPx())
+  // White crosshair marks the measured centroid of every live particle, not the canvas midpoint.
+  val center=mapPoint(state.metrics.systemCenterX,state.metrics.systemCenterY);drawCircle(Color.White,7.dp.toPx(),center,style=Stroke(2.dp.toPx()));drawLine(Color.White,Offset(center.x-12.dp.toPx(),center.y),Offset(center.x+12.dp.toPx(),center.y),2.dp.toPx());drawLine(Color.White,Offset(center.x,center.y-12.dp.toPx()),Offset(center.x,center.y+12.dp.toPx()),2.dp.toPx())
  }
 }
 @Composable private fun ZoomedPattern(state:OpenSnapshot,previous:OpenSnapshot){
