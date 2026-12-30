@@ -144,6 +144,10 @@ fun OpenSystemSimulationLabScreen() {
             color = Muted
         )
 
+        PanelCard("INDEPENDENT CAMERA & MICROPHONE INPUTS") {
+            IndependentSensorControls()
+        }
+
         PanelCard("INTERNAL WORLD NETWORK") {
             InternalWorldVisualization(
                 snapshot = snapshot,
