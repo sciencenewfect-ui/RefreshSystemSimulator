@@ -104,8 +104,9 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=800) {
   particles.forEachIndexed{particleIndex,p->
    val drive=(storedEnergy/90f).coerceIn(0f,1.2f); val localThermalEnergy=(p.energy+storedEnergy/particles.size.coerceAtLeast(1)).coerceIn(0f,2f); val thermalAmplitude=(.0015f+kotlin.math.sqrt(localThermalEnergy)*.0035f).coerceAtMost(.0065f)
    val force=localForces[p.id]?: (0f to 0f);val bondForce=linkForces[p.id]?: (0f to 0f);val electric=electricForces[p.id]?: (0f to 0f)
-   val vx=(p.vx+(force.first+bondForce.first+electric.first)*dt+(random.nextFloat()-.5f)*thermalAmplitude*dt).coerceIn(-.55f,.55f)
-   val vy=(p.vy+(force.second+bondForce.second+electric.second)*dt+(random.nextFloat()-.5f)*thermalAmplitude*dt).coerceIn(-.18f,.18f)
+   val thermalStep=kotlin.math.sqrt(dt)
+   val vx=(p.vx+(force.first+bondForce.first+electric.first)*dt+(random.nextFloat()-.5f)*thermalAmplitude*thermalStep).coerceIn(-.55f,.55f)
+   val vy=(p.vy+(force.second+bondForce.second+electric.second)*dt+(random.nextFloat()-.5f)*thermalAmplitude*thermalStep).coerceIn(-.18f,.18f)
    // Independent thermal-like fluctuation: each particle receives a small
    // stochastic impulse scaled by its local energy and the shared energy pool.
    // This is an exploratory Brownian-style term, not a calibrated temperature
