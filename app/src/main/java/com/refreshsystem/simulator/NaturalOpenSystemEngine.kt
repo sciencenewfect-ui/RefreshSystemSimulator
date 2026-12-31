@@ -124,8 +124,8 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
    moved+=p.copy(x=refreshedX,y=refreshedY,vx=vx*(if(storedEnergy>.02f).985f else .98f),vy=vy*(if(storedEnergy>.02f).985f else .98f),energy=(p.energy+drive*.012f*dt).coerceAtMost(1.5f),age=p.age+dt)
    refreshShiftTotal+=kotlin.math.sqrt(refreshX*refreshX+refreshY*refreshY);refreshShiftXTotal+=refreshX;refreshShiftYTotal+=refreshY
   }
-  // One atomic refresh exchange per refresh event:
-  // exactly one active particle leaves and one reserve/environment particle enters.
+  // Five simultaneous local refresh exchanges per refresh event:
+  // five active particles leave and five reserve/environment particles enter at spatially separated W regions.
   // The incoming particle occupies the outgoing particle's local site and inherits
   // its local links, so identity renews without deleting the local structure.
   if(refreshEnabled&&sourcesOn&&storedEnergy>.05f){
@@ -176,8 +176,10 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
      // single permanently privileged site. Each area's anchor is independently
      // retained or replaced as the local structure evolves.
      val areaAnchors=selectedAreas.mapNotNull{area->movedById[area.anchorId]}
-     val departing=(areaAnchors.ifEmpty{vulnerable.map{it.first}}).randomOrNull(random)
-     if(departing!=null){
+     val departingList=(areaAnchors.ifEmpty{vulnerable.map{it.first}})
+      .distinctBy{it.id}.shuffled(random).take(5)
+     var completedExchanges=0
+     for(departing in departingList){
       // Exit direction follows the constituent's own motion. If it is nearly
       // stationary, use the local imbalance of its neighbours as the direction.
       val neighbours=links.filter{it.a==departing.id||it.b==departing.id}.mapNotNull{link->moved.firstOrNull{it.id==if(link.a==departing.id)link.b else link.a}}
@@ -196,7 +198,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
       val outgoing=departing.copy(x=departing.x+outX*.10f,y=departing.y+outY*.10f,
        vx=outX*.32f,vy=outY*.32f,age=0f)
       lastOutgoingParticles=lastOutgoingParticles+outgoing
-      exited=1
+      exited++
 
       // Local recovery: entry is initiated at the same reaction site, while
       // its identity and subsequent links are new. The site may change on the
@@ -235,44 +237,20 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
        x=departing.x+outX*.12f,y=departing.y+outY*.12f,
        vx=-outX*.72f,vy=-outY*.72f,age=0f
       )
-      entered=1
-      replaced=1
-      boundaryReplacements=1
-      boundaryExitReplacements=1
-      lastExchangeExited=1
-      lastExchangeEntered=1
+      entered++
+      replaced++
+      boundaryReplacements++
+      boundaryExitReplacements++
+      lastExchangeExited++
+      lastExchangeEntered++
       lastExchangeTime=seconds
       cumulativeExits++
       cumulativeEntries++
-      exchangeEvents++
+      completedExchanges++
      }
     }
+    if(completedExchanges>0)exchangeEvents++
    }
-  }
-  // Controlled net-entry experiment: every completed Refresh cycle
-  // keeps exactly one Exit and adds two Entries (one local replacement plus
-  // one additional environment particle). Thus population grows by exactly
-  // one particle per cycle. The extra Entry location is sampled around a
-  // randomly selected live constituent; no directional force, fixed site,
-  // or pattern-preservation constraint is introduced.
-  if(refreshEnabled&&sourcesOn&&exchangeEvents>0L&&moved.isNotEmpty()){
-   val source=moved.random(random)
-   val angle=random.nextFloat()*(2f*kotlin.math.PI.toFloat())
-   val radius=.045f+random.nextFloat()*.035f
-   val extraIncoming=particle(
-    (source.x+kotlin.math.cos(angle)*radius).coerceIn(-.92f,.92f),
-    (source.y+kotlin.math.sin(angle)*radius).coerceIn(-.92f,.92f),
-    .35f
-   )
-   moved+=extraIncoming
-   lastIncomingParticles=lastIncomingParticles+extraIncoming.copy(
-    x=extraIncoming.x-kotlin.math.cos(angle)*.12f,
-    y=extraIncoming.y-kotlin.math.sin(angle)*.12f,
-    vx=kotlin.math.cos(angle)*.72f,vy=kotlin.math.sin(angle)*.72f,age=0f
-   )
-   entered++
-   lastExchangeEntered++
-   cumulativeEntries++
   }
   // Transit markers are visual history only; entry/exit counts above describe
   // events in this transaction and are not inferred from the marker lists.
@@ -502,27 +480,16 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
   }
   // Original continuous W backbone remains visible.
   for(i in 1 until particles.size)addInitialLink(particles[i-1],particles[i])
-  // Add distinct cross-links only between spatially nearby particles.
-  // This creates a multi-layer connected mesh while preserving the same
-  // particle positions, IDs, colours and readable W silhouette.
-  val degree=mutableMapOf<Long,Int>()
-  for(link in links){degree[link.a]=(degree[link.a]?:0)+1;degree[link.b]=(degree[link.b]?:0)+1}
-  val candidates=mutableListOf<OpenLink>()
+  // Each particle is connected to up to five neighbours on either side
+  // along the original W path: up to ten distinct links per particle.
+  // This increases connection layers without stacking separate W strands.
   for(i in particles.indices){
-   for(j in i+2 until particles.size){
-    val a=particles[i];val b=particles[j]
-    val dx=b.x-a.x;val dy=b.y-a.y
-    val distance=kotlin.math.sqrt(dx*dx+dy*dy)
-    if(distance<=.115f)candidates+=OpenLink(a.id,b.id,distance)
+   val from=maxOf(0,i-5)
+   val to=minOf(particles.lastIndex,i+5)
+   for(j in from..to){
+    if(j==i)continue
+    if(j>i)addInitialLink(particles[i],particles[j])
    }
-  }
-  // Prefer the shortest genuine spatial connections; cap local degree so
-  // every particle and every edge remains individually legible.
-  for(link in candidates.sortedBy{it.restLength}){
-   if((degree[link.a]?:0)>=10||(degree[link.b]?:0)>=10)continue
-   addInitialLink(particles.first{it.id==link.a},particles.first{it.id==link.b})
-   degree[link.a]=(degree[link.a]?:0)+1
-   degree[link.b]=(degree[link.b]?:0)+1
   }
  }
  private fun normalizedPatternCells(group:List<OpenParticle>):Set<Int>{if(group.isEmpty())return emptySet();val cx=(group.sumOf{it.x.toDouble()}/group.size).toFloat();val cy=(group.sumOf{it.y.toDouble()}/group.size).toFloat();val maxRadius=group.maxOf{p->kotlin.math.max(kotlin.math.abs(p.x-cx),kotlin.math.abs(p.y-cy))}.coerceAtLeast(.001f);val cells=mutableSetOf<Int>();group.forEach{p->val nx=((p.x-cx)/maxRadius).coerceIn(-1f,1f);val ny=((p.y-cy)/maxRadius).coerceIn(-1f,1f);val gx=(((nx+1f)*10f).toInt()).coerceIn(0,19);val gy=(((ny+1f)*10f).toInt()).coerceIn(0,19);cells+=gy*20+gx};return cells}
