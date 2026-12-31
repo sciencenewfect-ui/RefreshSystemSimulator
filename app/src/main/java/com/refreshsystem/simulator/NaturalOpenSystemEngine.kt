@@ -399,7 +399,8 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=800) {
    degree[freshLink.b]=(degree[freshLink.b]?:0)+1
    newThisStep++
   }
-  // Connectivity is observed, never artificially repaired or locked.\n  val liveComponents=components(particles.map{it.id},next)\n  val topologyUnion=links.size+newThisStep
+  // Connectivity is observed, never artificially repaired or locked.
+  val liveComponents=components(particles.map{it.id},next)\n  val topologyUnion=links.size+newThisStep
   val topologyRenewal=if(topologyUnion==0)0f else (brokenThisStep+newThisStep)*100f/topologyUnion
   totalBrokenLinks+=brokenThisStep;totalNewLinks+=newThisStep;lastNewLinks=formedNow
   links.clear();links.addAll(next);val loss=minOf(storedEnergy,energyIn*.45f+particles.size*dt*.0012f);storedEnergy=(storedEnergy-loss).coerceAtLeast(0f)
