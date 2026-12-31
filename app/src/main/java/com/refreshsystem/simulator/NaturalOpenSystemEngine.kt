@@ -167,7 +167,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
      val areaAnchors=selectedAreas.mapNotNull{area->movedById[area.anchorId]}
      val departingList=(areaAnchors.ifEmpty{vulnerable.map{it.first}})
       .distinctBy{it.id}.shuffled(random).take(5)
-     var completedExchanges=0
+     if(departingList.isNotEmpty())exchangeEvents++
      for(departing in departingList){
       // Exit direction follows the constituent's own motion. If it is nearly
       // stationary, use the local imbalance of its neighbours as the direction.
@@ -235,10 +235,8 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
       lastExchangeTime=seconds
       cumulativeExits++
       cumulativeEntries++
-      completedExchanges++
      }
     }
-    if(completedExchanges>0)exchangeEvents++
    }
   }
   // Transit markers are visual history only; entry/exit counts above describe
