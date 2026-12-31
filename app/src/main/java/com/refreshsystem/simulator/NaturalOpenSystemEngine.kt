@@ -147,12 +147,17 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
      val ranked=candidates.sortedBy{it.second}
      val vulnerableCount=maxOf(1,(ranked.size*.30f).toInt())
      val vulnerable=ranked.take(vulnerableCount)
-     // Select five spatially separated vulnerable sites afresh on every
-     // refresh cycle. This lets activity move between W corners and middle
-     // sections instead of repeatedly refreshing fixed anchor locations.
+     // Keep five material-following W reaction regions. Existing anchors
+     // persist through motion and identity replacement; only a genuinely
+     // lost region is replenished from a nearby vulnerable live particle.
      val selectedAreas=mutableListOf<ReactionArea>()
+     for(area in reactionAreas){
+      val anchor=moved.firstOrNull{it.id==area.anchorId} ?: continue
+      selectedAreas+=area.copy(x=anchor.x,y=anchor.y,active=true)
+     }
      for((candidate,score) in vulnerable.shuffled(random)){
       if(selectedAreas.size>=5)break
+      if(selectedAreas.any{it.anchorId==candidate.id})continue
       val separated=selectedAreas.none{area->
        val dx=area.x-candidate.x;val dy=area.y-candidate.y
        dx*dx+dy*dy<.12f*.12f
