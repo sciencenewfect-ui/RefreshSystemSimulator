@@ -145,8 +145,8 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=800) {
    moved+=p.copy(x=refreshedX,y=refreshedY,vx=vx*(if(storedEnergy>.02f).985f else .98f),vy=vy*(if(storedEnergy>.02f).985f else .98f),energy=(p.energy+drive*.012f*dt).coerceAtMost(1.5f),age=p.age+dt)
    refreshShiftTotal+=kotlin.math.sqrt(refreshX*refreshX+refreshY*refreshY);refreshShiftXTotal+=refreshX;refreshShiftYTotal+=refreshY
   }
-  // Five simultaneous local refresh exchanges per refresh event:
-  // five active particles leave and five reserve/environment particles enter at spatially separated W regions.
+  // Ten simultaneous local refresh exchanges per shared system refresh event:
+  // one active particle exits and one new particle enters in each of the ten W layers.
   // The incoming particle occupies the outgoing particle's local site and inherits
   // its local links, so identity renews without deleting the local structure.
   if(refreshEnabled&&sourcesOn&&storedEnergy>.05f){
@@ -168,31 +168,20 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=800) {
      val ranked=candidates.sortedBy{it.second}
      val vulnerableCount=maxOf(1,(ranked.size*.30f).toInt())
      val vulnerable=ranked.take(vulnerableCount)
-     // Keep five material-following W reaction regions. Existing anchors
-     // persist through motion and identity replacement; only a genuinely
-     // lost region is replenished from a nearby vulnerable live particle.
-     val selectedAreas=mutableListOf<ReactionArea>()
-     for(area in reactionAreas){
-      val anchor=moved.firstOrNull{it.id==area.anchorId} ?: continue
-      selectedAreas+=area.copy(x=anchor.x,y=anchor.y,active=true)
-     }
-     for((candidate,score) in vulnerable.shuffled(random)){
-      if(selectedAreas.size>=5)break
-      if(selectedAreas.any{it.anchorId==candidate.id})continue
-      val separated=selectedAreas.none{area->
-       val dx=area.x-candidate.x;val dy=area.y-candidate.y
-       dx*dx+dy*dy<.12f*.12f
-      }
-      if(separated)selectedAreas+=ReactionArea(candidate.id,candidate.x,candidate.y,score,true)
+     // Keep all 50 material-following reaction areas (5 in each of 10 W layers).
+     // Each shared system refresh selects one live anchor from every layer,
+     // so all ten layers exchange simultaneously in the same transaction.
+     val selectedAreas=reactionAreas.mapNotNull{area->
+      val anchor=moved.firstOrNull{it.id==area.anchorId} ?: return@mapNotNull null
+      area.copy(x=anchor.x,y=anchor.y,active=true)
      }
      reactionAreas=selectedAreas
      val movedById=moved.associateBy{it.id}
-     // An exchange is selected from the active local areas, not from a
-     // single permanently privileged site. Each area's anchor is independently
-     // retained or replaced as the local structure evolves.
-     val areaAnchors=selectedAreas.mapNotNull{area->movedById[area.anchorId]}
-     val departingList=(areaAnchors.ifEmpty{vulnerable.map{it.first}})
-      .distinctBy{it.id}.shuffled(random).take(2)
+     // Reaction areas are initialized in ten consecutive groups of five.
+     // Pick exactly one participating site per W layer in this shared cycle.
+     val departingList=selectedAreas.chunked(5).take(10).mapNotNull{layerAreas->
+      layerAreas.mapNotNull{area->movedById[area.anchorId]}.shuffled(random).firstOrNull()
+     }.distinctBy{it.id}
      if(departingList.isNotEmpty())exchangeEvents++
      for(departing in departingList){
       // Exit direction follows the constituent's own motion. If it is nearly
