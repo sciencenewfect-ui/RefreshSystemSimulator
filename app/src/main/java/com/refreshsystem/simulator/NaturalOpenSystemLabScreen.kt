@@ -104,7 +104,9 @@ private fun visibleFrameMotion(current:OpenSnapshot,previous:OpenSnapshot):Pair<
    val a=pts[link.a];val b=pts[link.b]
    if(a!=null&&b!=null){
     val oa=oldPts[link.a];val ob=oldPts[link.b]
-    drawLine(Color(0xFF45E0C2).copy(alpha=.92f),a,b,2.8.dp.toPx())
+    val linkColor=when{link.restLength<.045f->Color(0xFF55E6D0);link.restLength<.10f->Color(0xFF64A8FF);link.restLength<.20f->Color(0xFFB69CFF);link.restLength<.34f->Color(0xFFFFC66D);else->Color(0xFFFF9F43)}
+    val linkWidth=when{link.restLength<.045f->2.8f;link.restLength<.10f->2.5f;link.restLength<.20f->2.3f;link.restLength<.34f->2.1f;else->1.9f}
+    drawLine(linkColor.copy(alpha=.96f),a,b,linkWidth.dp.toPx())
     if(oa!=null&&ob!=null){
      val da=(a-oa).getDistance();val db=(b-ob).getDistance()
      val oldVector=ob-oa;val newVector=b-a
@@ -193,7 +195,9 @@ private fun visibleFrameMotion(current:OpenSnapshot,previous:OpenSnapshot):Pair<
      val newMid=Offset((a.x+b.x)*.5f,(a.y+b.y)*.5f)
      drawLine(Color(0xFFFFB84D),oldMid,newMid,2.dp.toPx())
     }
-    drawLine(Color(0xFF64DCC6).copy(alpha=.98f),a,b,1.7.dp.toPx())
+    val linkColor=when{link.restLength<.045f->Color(0xFF55E6D0);link.restLength<.10f->Color(0xFF64A8FF);link.restLength<.20f->Color(0xFFB69CFF);link.restLength<.34f->Color(0xFFFFC66D);else->Color(0xFFFF9F43)}
+    val linkWidth=when{link.restLength<.045f->2.0f;link.restLength<.10f->1.8f;link.restLength<.20f->1.6f;link.restLength<.34f->1.4f;else->1.2f}
+    drawLine(linkColor.copy(alpha=.98f),a,b,linkWidth.dp.toPx())
    }
   }
   state.brokenLinksVisualThisStep.forEach{edge->
