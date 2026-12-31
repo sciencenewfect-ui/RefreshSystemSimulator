@@ -463,13 +463,10 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=440) {
   }
  }
  private fun initializePopulation(){
-  // 22 interconnected W-shaped strands, each with 20 particles.
-  // Strands are slightly offset across the local normal direction; links
-  // connect each strand internally and connect neighbouring strands at
-  // matching local positions. This creates one flexible mesh, not a locked
-  // W: every bond can still stretch, break, and reform through local rules.
-  val strandCount=22
-  val particlesPerStrand=20
+  // Keep the original readable single W layout and original particle count.
+  // Add multiple real cross-connections between nearby particles so the
+  // structure becomes a connected mesh without stacking duplicate W strands.
+  val count=capacity
   val vertices=listOf(
    -0.70f to 0.34f,
    -0.35f to -0.34f,
@@ -482,51 +479,50 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=440) {
    kotlin.math.sqrt(dx*dx+dy*dy)
   }
   val totalLength=segmentLengths.sum()
-  val strandIds=Array(strandCount){LongArray(particlesPerStrand)}
-  for(strand in 0 until strandCount){
-   val offset=(strand-(strandCount-1)/2f)*.0038f
-   for(index in 0 until particlesPerStrand){
-    val distance=totalLength*index/(particlesPerStrand-1).toFloat()
-    var remaining=distance
-    var segment=0
-    while(segment<segmentLengths.lastIndex && remaining>segmentLengths[segment]){
-     remaining-=segmentLengths[segment];segment++
-    }
-    val a=vertices[segment];val b=vertices[segment+1]
-    val t=(remaining/segmentLengths[segment].coerceAtLeast(.000001f)).coerceIn(0f,1f)
-    val dx=b.first-a.first;val dy=b.second-a.second
-    val length=segmentLengths[segment].coerceAtLeast(.000001f)
-    val normalX=-dy/length;val normalY=dx/length
-    val x=a.first+dx*t+normalX*offset
-    val y=a.second+dy*t+normalY*offset
-    val p=particle(x,y,random.nextFloat()*.8f).copy(vx=0f,vy=0f)
-    particles+=p
-    strandIds[strand][index]=p.id
+  repeat(count){i->
+   val distance=if(count<=1)0f else totalLength*i/(count-1).toFloat()
+   var remaining=distance
+   var segment=0
+   while(segment<segmentLengths.lastIndex && remaining>segmentLengths[segment]){
+    remaining-=segmentLengths[segment];segment++
    }
+   val a=vertices[segment];val b=vertices[segment+1]
+   val t=(remaining/segmentLengths[segment].coerceAtLeast(.000001f)).coerceIn(0f,1f)
+   val x=a.first+(b.first-a.first)*t
+   val y=a.second+(b.second-a.second)*t
+   particles+=particle(x,y,random.nextFloat()*.8f).copy(vx=0f,vy=0f)
   }
   val added=mutableSetOf<Long>()
-  fun addInitialLink(aId:Long,bId:Long){
-   if(aId==bId)return
-   val linkKey=key(aId,bId)
+  fun addInitialLink(a:OpenParticle,b:OpenParticle){
+   if(a.id==b.id)return
+   val linkKey=key(a.id,b.id)
    if(!added.add(linkKey))return
-   val a=particles.firstOrNull{it.id==aId}?:return
-   val b=particles.firstOrNull{it.id==bId}?:return
    val dx=b.x-a.x;val dy=b.y-a.y
-   links+=OpenLink(aId,bId,kotlin.math.sqrt(dx*dx+dy*dy))
+   links+=OpenLink(a.id,b.id,kotlin.math.sqrt(dx*dx+dy*dy))
   }
-  // Longitudinal W-shaped strands.
-  for(strand in 0 until strandCount){
-   for(index in 1 until particlesPerStrand){
-    addInitialLink(strandIds[strand][index-1],strandIds[strand][index])
+  // Original continuous W backbone remains visible.
+  for(i in 1 until particles.size)addInitialLink(particles[i-1],particles[i])
+  // Add distinct cross-links only between spatially nearby particles.
+  // This creates a multi-layer connected mesh while preserving the same
+  // particle positions, IDs, colours and readable W silhouette.
+  val degree=mutableMapOf<Long,Int>()
+  for(link in links){degree[link.a]=(degree[link.a]?:0)+1;degree[link.b]=(degree[link.b]?:0)+1}
+  val candidates=mutableListOf<OpenLink>()
+  for(i in particles.indices){
+   for(j in i+2 until particles.size){
+    val a=particles[i];val b=particles[j]
+    val dx=b.x-a.x;val dy=b.y-a.y
+    val distance=kotlin.math.sqrt(dx*dx+dy*dy)
+    if(distance<=.115f)candidates+=OpenLink(a.id,b.id,distance)
    }
   }
-  // Dense cross-links: first and second neighbouring strands are connected
-  // at every matching position, forming many parallel connection layers.
-  for(strand in 0 until strandCount){
-   for(index in 0 until particlesPerStrand){
-    if(strand+1<strandCount)addInitialLink(strandIds[strand][index],strandIds[strand+1][index])
-    if(strand+2<strandCount)addInitialLink(strandIds[strand][index],strandIds[strand+2][index])
-   }
+  // Prefer the shortest genuine spatial connections; cap local degree so
+  // every particle and every edge remains individually legible.
+  for(link in candidates.sortedBy{it.restLength}){
+   if((degree[link.a]?:0)>=10||(degree[link.b]?:0)>=10)continue
+   addInitialLink(particles.first{it.id==link.a},particles.first{it.id==link.b})
+   degree[link.a]=(degree[link.a]?:0)+1
+   degree[link.b]=(degree[link.b]?:0)+1
   }
  }
  private fun normalizedPatternCells(group:List<OpenParticle>):Set<Int>{if(group.isEmpty())return emptySet();val cx=(group.sumOf{it.x.toDouble()}/group.size).toFloat();val cy=(group.sumOf{it.y.toDouble()}/group.size).toFloat();val maxRadius=group.maxOf{p->kotlin.math.max(kotlin.math.abs(p.x-cx),kotlin.math.abs(p.y-cy))}.coerceAtLeast(.001f);val cells=mutableSetOf<Int>();group.forEach{p->val nx=((p.x-cx)/maxRadius).coerceIn(-1f,1f);val ny=((p.y-cy)/maxRadius).coerceIn(-1f,1f);val gx=(((nx+1f)*10f).toInt()).coerceIn(0,19);val gy=(((ny+1f)*10f).toInt()).coerceIn(0,19);cells+=gy*20+gx};return cells}
