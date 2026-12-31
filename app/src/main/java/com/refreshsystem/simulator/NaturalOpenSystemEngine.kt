@@ -168,7 +168,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
      val departingList=(areaAnchors.ifEmpty{vulnerable.map{it.first}})
       .distinctBy{it.id}.shuffled(random).take(2)
      if(departingList.isNotEmpty())exchangeEvents++
-     val entryHeavyCycle=exchangeEvents%2==1
+     val entryHeavyCycle=exchangeEvents%2L==1L
      for(departing in departingList){
       // Exit direction follows the constituent's own motion. If it is nearly
       // stationary, use the local imbalance of its neighbours as the direction.
