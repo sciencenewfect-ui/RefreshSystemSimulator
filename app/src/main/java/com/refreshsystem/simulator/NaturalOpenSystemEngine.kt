@@ -237,24 +237,37 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
       cumulativeExits++
       cumulativeEntries++
      }
-     // Alternate intentionally unbalanced refresh cycles across independently
-     // selected W regions: 5 Entry + 2 Exit, then 2 Entry + 5 Exit.
-     if(entryHeavyCycle){
-      val entrySites=moved.shuffled(random).take(3)
-      for(site in entrySites){
-       val p=particle(site.x,site.y,.4f).copy(
+     // Most cycles perform the two local 1-in/1-out exchanges above.
+     // Occasionally, create a paired local imbalance across two W areas:
+     // area A gets one additional Exit (1 Entry + 2 Exit), while area B
+     // gets one additional Entry (2 Entry + 1 Exit). Whole-system totals
+     // remain balanced at 3 Entry + 3 Exit, and neither event is global.
+     if(entryHeavyCycle && departingList.size>=2){
+      val exitSite=departingList[0]
+      val entrySite=departingList[1]
+      val extraExit=moved.filter{p->
+       val dx=p.x-exitSite.x;val dy=p.y-exitSite.y
+       dx*dx+dy*dy<.10f*.10f
+      }.minByOrNull{p->
+       val dx=p.x-exitSite.x;val dy=p.y-exitSite.y
+       dx*dx+dy*dy
+      }
+      if(extraExit!=null){
+       moved.removeAll{it.id==extraExit.id}
+       lastOutgoingParticles=lastOutgoingParticles+extraExit.copy(age=0f)
+       exited++;cumulativeExits++;lastExchangeExited++
+      }
+      val entryAnchor=moved.minByOrNull{p->
+       val dx=p.x-entrySite.x;val dy=p.y-entrySite.y
+       dx*dx+dy*dy
+      }
+      if(entryAnchor!=null){
+       val extraEntry=particle(entryAnchor.x,entryAnchor.y,.4f).copy(
         vx=(random.nextFloat()-.5f)*.12f,
         vy=(random.nextFloat()-.5f)*.12f,age=0f)
-       moved+=p
-       lastIncomingParticles=lastIncomingParticles+p
+       moved+=extraEntry
+       lastIncomingParticles=lastIncomingParticles+extraEntry
        entered++;cumulativeEntries++;lastExchangeEntered++
-      }
-     }else{
-      val extraDepartures=moved.shuffled(random).take(3)
-      for(p in extraDepartures){
-       moved.removeAll{it.id==p.id}
-       lastOutgoingParticles=lastOutgoingParticles+p.copy(age=0f)
-       exited++;cumulativeExits++;lastExchangeExited++
       }
      }
     }
