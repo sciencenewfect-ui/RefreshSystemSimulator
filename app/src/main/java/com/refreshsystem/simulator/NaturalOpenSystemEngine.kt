@@ -147,31 +147,20 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
      val ranked=candidates.sortedBy{it.second}
      val vulnerableCount=maxOf(1,(ranked.size*.30f).toInt())
      val vulnerable=ranked.take(vulnerableCount)
-     // Keep five independently tracked refresh areas attached to their
-     // initial W-corner constituents. Their coordinates follow the particles,
-     // so these are not fixed spatial anchors and do not constrain W geometry.
-     // If an anchor is replaced, its identity is transferred to the incoming
-     // particle later in this transaction.
+     // Select five spatially separated vulnerable sites afresh on every
+     // refresh cycle. This lets activity move between W corners and middle
+     // sections instead of repeatedly refreshing fixed anchor locations.
      val selectedAreas=mutableListOf<ReactionArea>()
-     val movedById=moved.associateBy{it.id}
-     val currentVulnerability=vulnerable.associate{it.first.id to it.second}
-     for(previousArea in reactionAreas){
+     for((candidate,score) in vulnerable.shuffled(random)){
       if(selectedAreas.size>=5)break
-      val anchor=movedById[previousArea.anchorId]?:continue
-      val score=currentVulnerability[anchor.id]?:previousArea.vulnerability
-      selectedAreas+=ReactionArea(anchor.id,anchor.x,anchor.y,score,true)
-     }
-     // If an area anchor genuinely disappears, a currently vulnerable,
-     // spatially separate constituent may refill that slot. No force or
-     // position correction is applied to the replacement.
-     for((candidate,score) in vulnerable){
-      if(selectedAreas.size>=5)break
-      if(selectedAreas.none{area->
+      val separated=selectedAreas.none{area->
        val dx=area.x-candidate.x;val dy=area.y-candidate.y
        dx*dx+dy*dy<.12f*.12f
-      })selectedAreas+=ReactionArea(candidate.id,candidate.x,candidate.y,score,true)
+      }
+      if(separated)selectedAreas+=ReactionArea(candidate.id,candidate.x,candidate.y,score,true)
      }
      reactionAreas=selectedAreas
+     val movedById=moved.associateBy{it.id}
      // An exchange is selected from the active local areas, not from a
      // single permanently privileged site. Each area's anchor is independently
      // retained or replaced as the local structure evolves.
