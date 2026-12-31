@@ -29,7 +29,44 @@ import kotlinx.coroutines.withContext
 private val NBg=Color(0xFF091321); private val NPanel=Color(0xFF142338); private val NAccent=Color(0xFF55E6D0); private val NMuted=Color(0xFFA5B6C9)
 @Composable fun NaturalOpenSystemLabScreen(){
  val engine=remember{NaturalOpenSystemEngine()};val internalWorldEngine=remember{InternalWorldEngine()};var internalWorldState by remember{mutableStateOf(internalWorldEngine.snapshot())};var state by remember{mutableStateOf(engine.snapshot())};var previousState by remember{mutableStateOf(state)};var motionReference by remember{mutableStateOf(state)};var running by remember{mutableStateOf(true)};var stepsPerFrame by remember{mutableFloatStateOf(1f)};var vibrationAudioOn by remember{mutableStateOf(false)};var refreshEnabled by remember{mutableStateOf(true)};val latestMetrics by rememberUpdatedState(state.metrics);val latestState by rememberUpdatedState(state);val latestStepsPerFrame by rememberUpdatedState(stepsPerFrame);val latestRunning by rememberUpdatedState(running)
- LaunchedEffect(engine){var lastFrameNanos=System.nanoTime();var elapsedAccumulator=0.0;var publishAccumulator=0.0;while(isActive){delay(16L);val nowNanos=System.nanoTime();val elapsedSeconds=((nowNanos-lastFrameNanos).coerceAtLeast(0L)/1_000_000_000.0).coerceAtMost(.25);lastFrameNanos=nowNanos;if(latestRunning){val scaledElapsed=elapsedSeconds*latestStepsPerFrame.coerceIn(.25f,8f);elapsedAccumulator+=scaledElapsed;publishAccumulator+=elapsedSeconds;if(elapsedAccumulator>0.0){val frameElapsed=elapsedAccumulator;val result=withContext(Dispatchers.Default){var snapshot=engine.snapshot();var remaining=frameElapsed;while(remaining>0.000001){val dt=minOf(remaining,.016).toFloat();snapshot=engine.step(dt);remaining-=dt};snapshot};elapsedAccumulator=0.0;if(publishAccumulator>=.05){previousState=state;state=result;publishAccumulator=0.0}}}}else{elapsedAccumulator=0.0;publishAccumulator=0.0}}}
+ LaunchedEffect(engine) {
+  var lastFrameNanos=System.nanoTime()
+  var elapsedAccumulator=0.0
+  var publishAccumulator=0.0
+  while(isActive) {
+   delay(16L)
+   val nowNanos=System.nanoTime()
+   val elapsedSeconds=((nowNanos-lastFrameNanos).coerceAtLeast(0L)/1_000_000_000.0).coerceAtMost(.25)
+   lastFrameNanos=nowNanos
+   if(latestRunning) {
+    val scaledElapsed=elapsedSeconds*latestStepsPerFrame.coerceIn(.25f,8f)
+    elapsedAccumulator+=scaledElapsed
+    publishAccumulator+=elapsedSeconds
+    if(elapsedAccumulator>0.0) {
+     val frameElapsed=elapsedAccumulator
+     val result=withContext(Dispatchers.Default) {
+      var snapshot=engine.snapshot()
+      var remaining=frameElapsed
+      while(remaining>0.000001) {
+       val dt=minOf(remaining,.016).toFloat()
+       snapshot=engine.step(dt)
+       remaining-=dt
+      }
+      snapshot
+     }
+     elapsedAccumulator=0.0
+     if(publishAccumulator>=.05) {
+      previousState=state
+      state=result
+      publishAccumulator=0.0
+     }
+    }
+   } else {
+    elapsedAccumulator=0.0
+    publishAccumulator=0.0
+   }
+  }
+ }
  LaunchedEffect(running){while(running){delay(500L);motionReference=latestState}}
  LaunchedEffect(vibrationAudioOn){
   if(vibrationAudioOn){
