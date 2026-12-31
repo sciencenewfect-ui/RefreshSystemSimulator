@@ -465,17 +465,17 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
    val dx=b.x-a.x;val dy=b.y-a.y
    links+=OpenLink(a.id,b.id,kotlin.math.sqrt(dx*dx+dy*dy))
   }
-  // Original continuous W backbone remains visible.
-  for(i in 1 until particles.size)addInitialLink(particles[i-1],particles[i])
-  // Each particle is connected to up to five neighbours on either side
-  // along the original W path: up to ten distinct links per particle.
-  // This increases connection layers without stacking separate W strands.
+  // Build ten distinct, visibly distributed relationships per interior
+  // particle. Short links preserve the local W backbone; longer offsets
+  // connect different W sections and create a readable cross-network.
+  // These are ordinary breakable OpenLinks, not shape-preserving constraints.
+  val connectionOffsets=listOf(1,3,7,13,21)
   for(i in particles.indices){
-   val from=maxOf(0,i-5)
-   val to=minOf(particles.lastIndex,i+5)
-   for(j in from..to){
-    if(j==i)continue
-    if(j>i)addInitialLink(particles[i],particles[j])
+   for(offset in connectionOffsets){
+    val left=i-offset
+    val right=i+offset
+    if(left>=0)addInitialLink(particles[i],particles[left])
+    if(right<particles.size)addInitialLink(particles[i],particles[right])
    }
   }
  }
