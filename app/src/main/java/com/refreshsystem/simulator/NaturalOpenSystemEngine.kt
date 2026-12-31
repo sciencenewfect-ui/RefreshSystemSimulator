@@ -166,8 +166,9 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
      // retained or replaced as the local structure evolves.
      val areaAnchors=selectedAreas.mapNotNull{area->movedById[area.anchorId]}
      val departingList=(areaAnchors.ifEmpty{vulnerable.map{it.first}})
-      .distinctBy{it.id}.shuffled(random).take(5)
+      .distinctBy{it.id}.shuffled(random).take(2)
      if(departingList.isNotEmpty())exchangeEvents++
+     val entryHeavyCycle=exchangeEvents%2==1
      for(departing in departingList){
       // Exit direction follows the constituent's own motion. If it is nearly
       // stationary, use the local imbalance of its neighbours as the direction.
@@ -235,6 +236,26 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
       lastExchangeTime=seconds
       cumulativeExits++
       cumulativeEntries++
+     }
+     // Alternate intentionally unbalanced refresh cycles across independently
+     // selected W regions: 5 Entry + 2 Exit, then 2 Entry + 5 Exit.
+     if(entryHeavyCycle){
+      val entrySites=moved.shuffled(random).take(3)
+      for(site in entrySites){
+       val p=particle(site.x,site.y,.4f).copy(
+        vx=(random.nextFloat()-.5f)*.12f,
+        vy=(random.nextFloat()-.5f)*.12f,age=0f)
+       moved+=p
+       lastIncomingParticles=lastIncomingParticles+p
+       entered++;cumulativeEntries++;lastExchangeEntered++
+      }
+     }else{
+      val extraDepartures=moved.shuffled(random).take(3)
+      for(p in extraDepartures){
+       moved.removeAll{it.id==p.id}
+       lastOutgoingParticles=lastOutgoingParticles+p.copy(age=0f)
+       exited++;cumulativeExits++;lastExchangeExited++
+      }
      }
     }
    }
