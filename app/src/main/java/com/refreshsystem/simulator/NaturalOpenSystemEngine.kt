@@ -249,47 +249,30 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
     }
    }
   }
-  // Intermittent imbalance experiment:
-  // every 8th completed exchange adds one extra local Exit (2 Exit : 1 Entry);
-  // every 12th completed exchange adds one extra spatially separate Entry
-  // (1 Exit : 2 Entry). The ordinary paired refresh remains active between
-  // these deliberately introduced test events. No global force or shape lock.
-  if(refreshEnabled&&sourcesOn&&exchangeEvents>0L){
-   if(exchangeEvents%8L==0L&&moved.size>1){
-    val extraExitCandidates=moved.filter{p->replacementIds.values.none{it==p.id}}
-    val extraDeparting=extraExitCandidates.minByOrNull{p->
-     links.count{it.a==p.id||it.b==p.id}*.10f
-    }
-    if(extraDeparting!=null){
-     moved.removeAll{it.id==extraDeparting.id}
-     lastOutgoingParticles=lastOutgoingParticles+extraDeparting.copy(
-      x=extraDeparting.x+extraDeparting.vx*.10f,
-      y=extraDeparting.y+extraDeparting.vy*.10f,age=0f
-     )
-     exited++
-     lastExchangeExited++
-     cumulativeExits++
-    }
-   }
-   if(exchangeEvents%12L==0L&&moved.isNotEmpty()){
-    val source=moved.random(random)
-    val angle=random.nextFloat()*(2f*kotlin.math.PI.toFloat())
-    val radius=.045f+random.nextFloat()*.035f
-    val incoming=particle(
-     (source.x+kotlin.math.cos(angle)*radius).coerceIn(-.92f,.92f),
-     (source.y+kotlin.math.sin(angle)*radius).coerceIn(-.92f,.92f),
-     .35f
-    )
-    moved+=incoming
-    lastIncomingParticles=lastIncomingParticles+incoming.copy(
-     x=incoming.x-kotlin.math.cos(angle)*.12f,
-     y=incoming.y-kotlin.math.sin(angle)*.12f,
-     vx=kotlin.math.cos(angle)*.72f,vy=kotlin.math.sin(angle)*.72f,age=0f
-    )
-    entered++
-    lastExchangeEntered++
-    cumulativeEntries++
-   }
+  // Controlled net-entry experiment: every completed Refresh cycle
+  // keeps exactly one Exit and adds two Entries (one local replacement plus
+  // one additional environment particle). Thus population grows by exactly
+  // one particle per cycle. The extra Entry location is sampled around a
+  // randomly selected live constituent; no directional force, fixed site,
+  // or pattern-preservation constraint is introduced.
+  if(refreshEnabled&&sourcesOn&&exchangeEvents>0L&&moved.isNotEmpty()){
+   val source=moved.random(random)
+   val angle=random.nextFloat()*(2f*kotlin.math.PI.toFloat())
+   val radius=.045f+random.nextFloat()*.035f
+   val extraIncoming=particle(
+    (source.x+kotlin.math.cos(angle)*radius).coerceIn(-.92f,.92f),
+    (source.y+kotlin.math.sin(angle)*radius).coerceIn(-.92f,.92f),
+    .35f
+   )
+   moved+=extraIncoming
+   lastIncomingParticles=lastIncomingParticles+extraIncoming.copy(
+    x=extraIncoming.x-kotlin.math.cos(angle)*.12f,
+    y=extraIncoming.y-kotlin.math.sin(angle)*.12f,
+    vx=kotlin.math.cos(angle)*.72f,vy=kotlin.math.sin(angle)*.72f,age=0f
+   )
+   entered++
+   lastExchangeEntered++
+   cumulativeEntries++
   }
   // Transit markers are visual history only; entry/exit counts above describe
   // events in this transaction and are not inferred from the marker lists.
