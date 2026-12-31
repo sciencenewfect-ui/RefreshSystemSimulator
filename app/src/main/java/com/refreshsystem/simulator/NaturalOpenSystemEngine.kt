@@ -154,12 +154,25 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=800) {
    while(refreshAccumulator>=1f){
     refreshAccumulator-=1f
     if(moved.isNotEmpty()){
+     // Build one adjacency index for this transaction. The former implementation
+     // scanned every link for every particle and then scanned all particles again
+     // for each neighbour, creating millions of comparisons per refresh cycle.
+     // This indexed pass keeps the same local vulnerability score in O(N + E).
+     val movedById=moved.associateBy{it.id}
+     val incidentById=mutableMapOf<Long,MutableList<OpenLink>>()
+     for(link in links){
+      incidentById.getOrPut(link.a){mutableListOf()}.add(link)
+      incidentById.getOrPut(link.b){mutableListOf()}.add(link)
+     }
      val candidates=moved.map{p->
-      val incident=links.filter{it.a==p.id||it.b==p.id}
-      val strain=incident.mapNotNull{link->
-       val other=moved.firstOrNull{it.id==if(link.a==p.id)link.b else link.a}
-       other?.let{q->val dx=q.x-p.x;val dy=q.y-p.y;kotlin.math.abs(kotlin.math.sqrt(dx*dx+dy*dy)-link.restLength)}
-      }.sum()
+      val incident=incidentById[p.id].orEmpty()
+      var strain=0f
+      for(link in incident){
+       val otherId=if(link.a==p.id)link.b else link.a
+       val q=movedById[otherId]?:continue
+       val dx=q.x-p.x;val dy=q.y-p.y
+       strain+=kotlin.math.abs(kotlin.math.sqrt(dx*dx+dy*dy)-link.restLength)
+      }
       p to (incident.size*.10f-strain)
      }
      // Select from the most vulnerable local sites, but do not lock Exit to
@@ -176,7 +189,6 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=800) {
       area.copy(x=anchor.x,y=anchor.y,active=true)
      }
      reactionAreas=selectedAreas
-     val movedById=moved.associateBy{it.id}
      // Reaction areas are initialized in ten consecutive groups of five.
      // Pick exactly one participating site per W layer in this shared cycle.
      val departingList=selectedAreas.chunked(5).take(10).mapNotNull{layerAreas->
@@ -186,7 +198,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=800) {
      for(departing in departingList){
       // Exit direction follows the constituent's own motion. If it is nearly
       // stationary, use the local imbalance of its neighbours as the direction.
-      val neighbours=links.filter{it.a==departing.id||it.b==departing.id}.mapNotNull{link->moved.firstOrNull{it.id==if(link.a==departing.id)link.b else link.a}}
+      val neighbours=incidentById[departing.id].orEmpty().mapNotNull{link->movedById[if(link.a==departing.id)link.b else link.a]}
       var outX=departing.vx
       var outY=departing.vy
       if(kotlin.math.abs(outX)+kotlin.math.abs(outY)<.0001f){
