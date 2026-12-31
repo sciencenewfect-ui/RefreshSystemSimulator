@@ -51,7 +51,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
     // This preserves neither the W shape nor a global position; bonds may rotate,
     // reorganize, and break when their extension exceeds the rupture threshold.
     val relativeSpeed=(b.vx-a.vx)*ux+(b.vy-a.vy)*uy
-    val strength=(stretch*14.0f+relativeSpeed*.24f).coerceIn(-.09f,.09f)
+    val strength=(stretch*28.0f+relativeSpeed*.32f).coerceIn(-.12f,.12f)
     val fx=ux*strength;val fy=uy*strength
     val af=linkForces[a.id]?: (0f to 0f);val bf=linkForces[b.id]?: (0f to 0f)
     linkForces[a.id]=(af.first+fx to af.second+fy)
