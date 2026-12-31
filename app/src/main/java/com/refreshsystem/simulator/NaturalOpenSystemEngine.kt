@@ -18,7 +18,8 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
  fun snapshot()=OpenSnapshot(particles.toList(),links.toList(),metrics,sourcesOn,history.toList(),largest(particles.map{it.id},links))
  fun step(rawDt:Float):OpenSnapshot {
   val dt=rawDt.coerceIn(0f,.06f); if(dt<=0f)return snapshot(); seconds+=dt
-  val oldParticles=particles.toList(); val oldSystemCenter=centroid(particles); val currentCenter=oldSystemCenter; if(currentCenter!=null){if((currentCenter.first>.35f&&driftX>0f)||(currentCenter.first<-.35f&&driftX<0f))driftX=-driftX;if((currentCenter.second>.35f&&driftY>0f)||(currentCenter.second<-.35f&&driftY<0f))driftY=-driftY} val oldLargest=largest(particles.map{it.id},links); val oldCenter=centroid(particles.filter{it.id in oldLargest}); val energyIn=if(sourcesOn)2.4f*dt else 0f; storedEnergy+=energyIn
+  val oldParticles=particles.toList(); val oldSystemCenter=centroid(particles); val currentCenter=oldSystemCenter; if(currentCenter!=null){if((currentCenter.first>.35f&&driftX>0f)||(currentCenter.first<-.35f&&driftX<0f))driftX=-driftX;if((currentCenter.second>.35f&&driftY>0f)||(currentCenter.second<-.35f&&driftY<0f))driftY=-driftY}
+  val oldLargest=largest(particles.map{it.id},links); val oldCenter=centroid(particles.filter{it.id in oldLargest}); val energyIn=if(sourcesOn)2.4f*dt else 0f; storedEnergy+=energyIn
   val oldLinks=links.associateBy{key(it.a,it.b)}; val moved=mutableListOf<OpenParticle>(); var exited=0; var replaced=0; var refreshed=0; var refreshShiftTotal=0f
   // Hypothesis under test: generic local interactions only; no preferred center, shape, or orientation.
   val interactionForce=particles.associate{it.id to (0f to 0f)}.toMutableMap()
