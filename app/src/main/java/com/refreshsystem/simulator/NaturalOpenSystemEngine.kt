@@ -12,7 +12,7 @@ data class OpenHistoryPoint(val seconds:Float,val allCenterDistance:Float,val la
 data class OpenSnapshot(val particles:List<OpenParticle>,val links:List<OpenLink>,val metrics:OpenMetrics,val sourcesOn:Boolean,val history:List<OpenHistoryPoint>,val largestGroupIds:Set<Long>,val newLinksThisStep:List<OpenLink> = emptyList(),val brokenLinksVisualThisStep:List<BrokenLinkVisual> = emptyList(),val outgoingParticlesThisStep:List<OpenParticle> = emptyList(),val incomingParticlesThisStep:List<OpenParticle> = emptyList(),val boundaryReservoirParticles:List<OpenParticle> = emptyList(),val reactionAreas:List<ReactionArea> = emptyList(),val refreshLinkVisualsThisStep:List<RefreshLinkVisual> = emptyList())
 
 /** Exploratory open-system toy model. The observation window imposes no target pattern. */
-class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
+class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=800) {
  private val random=Random(seed); private val particles=mutableListOf<OpenParticle>(); private val links=mutableListOf<OpenLink>()
  private var nextId=1L; private var refreshAccumulator=0f; private var lastExchangeEntered=0; private var lastExchangeExited=0; private var lastExchangeTime=0f; private var cumulativeEntries=0L; private var cumulativeExits=0L; private var exchangeEvents=0L; private var driftX=0f; private var driftY=0f; private var referenceCenterX=0f; private var referenceCenterY=0f; private var sourcesOn=true; private var refreshEnabled=true; private var refreshSpeedMultiplier=1f; private var seconds=0f; private var storedEnergy=45f; private var metrics=OpenMetrics(); private val history=mutableListOf<OpenHistoryPoint>(); private var nextHistoryAt=0f; private var totalBrokenLinks=0L; private var totalNewLinks=0L; private var totalLocalRefreshes=0L; private var totalAllReplacements=0L; private var lastNewLinks=emptyList<OpenLink>(); private var lastBrokenLinkVisuals=emptyList<BrokenLinkVisual>(); private var lastRefreshLinkVisuals=emptyList<RefreshLinkVisual>(); private var lastOutgoingParticles=emptyList<OpenParticle>(); private var lastIncomingParticles=emptyList<OpenParticle>(); private val boundaryReservoir=mutableListOf<OpenParticle>(); private var initialPatternCells:Set<Int> = emptySet(); private var initialFixedPlaceCells:Set<Int> = emptySet(); private var reactionAreas=emptyList<ReactionArea>()
  init { initializePopulation(); initializeReactionAreas(); initialPatternCells=normalizedPatternCells(particles); initialFixedPlaceCells=occupiedCells(particles); referenceCenterX=0f; referenceCenterY=0f }
@@ -25,7 +25,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
   val dt=rawDt.coerceIn(0f,.016f); if(dt<=0f)return snapshot(); seconds+=dt
   // Speed control scales the time of the complete coupled simulation transaction.
   // Keep the refresh impulse coefficient fixed so it is not multiplied twice.
-  val refreshRate=if(refreshEnabled)18f else 0f; val oldParticles=particles.toList();
+  val refreshRate=if(refreshEnabled)10f else 0f; val oldParticles=particles.toList();
   // Keep entry traces visible long enough to follow their path into the live pattern.
   lastIncomingParticles=lastIncomingParticles.mapNotNull{trace->
    val target=particles.firstOrNull{it.id==trace.id}?:return@mapNotNull null
@@ -173,7 +173,6 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
      val departingList=(areaAnchors.ifEmpty{vulnerable.map{it.first}})
       .distinctBy{it.id}.shuffled(random).take(2)
      if(departingList.isNotEmpty())exchangeEvents++
-     val entryHeavyCycle=exchangeEvents%2L==1L
      for(departing in departingList){
       // Exit direction follows the constituent's own motion. If it is nearly
       // stationary, use the local imbalance of its neighbours as the direction.
@@ -241,39 +240,6 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
       lastExchangeTime=seconds
       cumulativeExits++
       cumulativeEntries++
-     }
-     // Most cycles perform the two local 1-in/1-out exchanges above.
-     // Occasionally, create a paired local imbalance across two W areas:
-     // area A gets one additional Exit (1 Entry + 2 Exit), while area B
-     // gets one additional Entry (2 Entry + 1 Exit). Whole-system totals
-     // remain balanced at 3 Entry + 3 Exit, and neither event is global.
-     if(entryHeavyCycle && departingList.size>=2){
-      val exitSite=departingList[0]
-      val entrySite=departingList[1]
-      val extraExit=moved.filter{p->
-       val dx=p.x-exitSite.x;val dy=p.y-exitSite.y
-       dx*dx+dy*dy<.10f*.10f
-      }.minByOrNull{p->
-       val dx=p.x-exitSite.x;val dy=p.y-exitSite.y
-       dx*dx+dy*dy
-      }
-      if(extraExit!=null){
-       moved.removeAll{it.id==extraExit.id}
-       lastOutgoingParticles=lastOutgoingParticles+extraExit.copy(age=0f)
-       exited++;cumulativeExits++;lastExchangeExited++
-      }
-      val entryAnchor=moved.minByOrNull{p->
-       val dx=p.x-entrySite.x;val dy=p.y-entrySite.y
-       dx*dx+dy*dy
-      }
-      if(entryAnchor!=null){
-       val extraEntry=particle(entryAnchor.x,entryAnchor.y,.4f).copy(
-        vx=(random.nextFloat()-.5f)*.12f,
-        vy=(random.nextFloat()-.5f)*.12f,age=0f)
-       moved+=extraEntry
-       lastIncomingParticles=lastIncomingParticles+extraEntry
-       entered++;cumulativeEntries++;lastExchangeEntered++
-      }
      }
     }
    }
@@ -433,38 +399,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
    degree[freshLink.b]=(degree[freshLink.b]?:0)+1
    newThisStep++
   }
-  // Connectivity experiment: if natural bond loss splits the live graph,
-  // add the shortest available inter-component bridge. This preserves one
-  // connected network only; it does not constrain positions or W geometry.
-  var liveComponents=components(particles.map{it.id},next)
-  while(liveComponents.size>1){
-   var bestA:OpenParticle?=null
-   var bestB:OpenParticle?=null
-   var bestD2=Float.POSITIVE_INFINITY
-   for(ci in liveComponents.indices){
-    for(cj in ci+1 until liveComponents.size){
-     for(aId in liveComponents[ci]){
-      val a=liveById[aId]?:continue
-      for(bId in liveComponents[cj]){
-       val b=liveById[bId]?:continue
-       val dx=b.x-a.x;val dy=b.y-a.y;val d2=dx*dx+dy*dy
-       if(d2<bestD2){bestD2=d2;bestA=a;bestB=b}
-      }
-     }
-    }
-   }
-   val a=bestA?:break
-   val b=bestB?:break
-   val bridge=OpenLink(a.id,b.id,kotlin.math.sqrt(bestD2))
-   next+=bridge
-   formedNow+=bridge
-   linked+=key(a.id,b.id)
-   degree[a.id]=(degree[a.id]?:0)+1
-   degree[b.id]=(degree[b.id]?:0)+1
-   newThisStep++
-   liveComponents=components(particles.map{it.id},next)
-  }
-  val topologyUnion=links.size+newThisStep
+  // Connectivity is observed, never artificially repaired or locked.\n  val liveComponents=components(particles.map{it.id},next)\n  val topologyUnion=links.size+newThisStep
   val topologyRenewal=if(topologyUnion==0)0f else (brokenThisStep+newThisStep)*100f/topologyUnion
   totalBrokenLinks+=brokenThisStep;totalNewLinks+=newThisStep;lastNewLinks=formedNow
   links.clear();links.addAll(next);val loss=minOf(storedEnergy,energyIn*.45f+particles.size*dt*.0012f);storedEnergy=(storedEnergy-loss).coerceAtLeast(0f)
@@ -476,77 +411,60 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
   return snapshot()
  }
  private fun initializeReactionAreas(){
-  // Start one refresh area at each of the five vertices of the initial W.
-  // The nearest distinct particle becomes the local material anchor; the
-  // area then follows that constituent rather than staying at a fixed point.
-  val vertices=listOf(
-   -0.70f to 0.34f,
-   -0.35f to -0.34f,
-   0.00f to 0.34f,
-   0.35f to -0.34f,
-   0.70f to 0.34f
-  )
+  // Five material-following reaction sites are initialized independently
+  // inside each of the ten W layers: 50 sites in total.
+  val vertices=listOf(-0.70f to 0.34f,-0.35f to -0.34f,0.00f to 0.34f,0.35f to -0.34f,0.70f to 0.34f)
   val used=mutableSetOf<Long>()
-  reactionAreas=vertices.mapNotNull{vertex->
-   val anchor=particles.asSequence().filter{it.id !in used}
-    .minByOrNull{p->
-     val dx=p.x-vertex.first;val dy=p.y-vertex.second
-     dx*dx+dy*dy
+  reactionAreas=(0 until 10).flatMap{layer->
+   val layerParticles=particles.subList(layer*80,(layer+1)*80)
+   vertices.mapNotNull{vertex->
+    val anchor=layerParticles.asSequence().filter{it.id !in used}.minByOrNull{p->
+     val dx=p.x-vertex.first;val dy=p.y-(vertex.second+(layer-4.5f)*.055f);dx*dx+dy*dy
     }?:return@mapNotNull null
-   used+=anchor.id
-   ReactionArea(anchor.id,anchor.x,anchor.y,0f,true)
+    used+=anchor.id
+    ReactionArea(anchor.id,anchor.x,anchor.y,0f,true)
+   }
   }
  }
  private fun initializePopulation(){
-  // Keep the original readable single W layout and original particle count.
-  // Add multiple real cross-connections between nearby particles so the
-  // structure becomes a connected mesh without stacking duplicate W strands.
-  val count=capacity
-  val vertices=listOf(
-   -0.70f to 0.34f,
-   -0.35f to -0.34f,
-   0.00f to 0.34f,
-   0.35f to -0.34f,
-   0.70f to 0.34f
-  )
-  val segmentLengths=vertices.zipWithNext{a,b->
-   val dx=b.first-a.first;val dy=b.second-a.second
-   kotlin.math.sqrt(dx*dx+dy*dy)
-  }
+  // Ten distinct W layers, each containing 80 particles along its own
+  // sequential W backbone. Layer offsets make the ten strands visible as
+  // a distributed stack while allowing all bonds to move and rupture.
+  val vertices=listOf(-0.70f to 0.34f,-0.35f to -0.34f,0.00f to 0.34f,0.35f to -0.34f,0.70f to 0.34f)
+  val segmentLengths=vertices.zipWithNext{a,b->val dx=b.first-a.first;val dy=b.second-a.second;kotlin.math.sqrt(dx*dx+dy*dy)}
   val totalLength=segmentLengths.sum()
-  repeat(count){i->
-   val distance=if(count<=1)0f else totalLength*i/(count-1).toFloat()
-   var remaining=distance
-   var segment=0
-   while(segment<segmentLengths.lastIndex && remaining>segmentLengths[segment]){
-    remaining-=segmentLengths[segment];segment++
+  val layerIds=Array(10){LongArray(80)}
+  for(layer in 0 until 10){
+   val yOffset=(layer-4.5f)*.055f
+   for(i in 0 until 80){
+    val distance=totalLength*i/79f
+    var remaining=distance;var segment=0
+    while(segment<segmentLengths.lastIndex&&remaining>segmentLengths[segment]){remaining-=segmentLengths[segment];segment++}
+    val a=vertices[segment];val b=vertices[segment+1]
+    val t=(remaining/segmentLengths[segment].coerceAtLeast(.000001f)).coerceIn(0f,1f)
+    val p=particle(a.first+(b.first-a.first)*t,a.second+(b.second-a.second)*t+yOffset,random.nextFloat()*.8f).copy(vx=0f,vy=0f)
+    particles+=p;layerIds[layer][i]=p.id
    }
-   val a=vertices[segment];val b=vertices[segment+1]
-   val t=(remaining/segmentLengths[segment].coerceAtLeast(.000001f)).coerceIn(0f,1f)
-   val x=a.first+(b.first-a.first)*t
-   val y=a.second+(b.second-a.second)*t
-   particles+=particle(x,y,random.nextFloat()*.8f).copy(vx=0f,vy=0f)
   }
   val added=mutableSetOf<Long>()
   fun addInitialLink(a:OpenParticle,b:OpenParticle){
    if(a.id==b.id)return
-   val linkKey=key(a.id,b.id)
-   if(!added.add(linkKey))return
+   val k=key(a.id,b.id);if(!added.add(k))return
    val dx=b.x-a.x;val dy=b.y-a.y
    links+=OpenLink(a.id,b.id,kotlin.math.sqrt(dx*dx+dy*dy))
   }
-  // Build ten distinct, visibly distributed relationships per interior
-  // particle. Short links preserve the local W backbone; longer offsets
-  // connect different W sections and create a readable cross-network.
-  // These are ordinary breakable OpenLinks, not shape-preserving constraints.
-  val connectionOffsets=listOf(1,3,7,13,21)
-  for(i in particles.indices){
-   for(offset in connectionOffsets){
-    val left=i-offset
-    val right=i+offset
-    if(left>=0)addInitialLink(particles[i],particles[left])
-    if(right<particles.size)addInitialLink(particles[i],particles[right])
-   }
+  // Each W layer begins as a simple sequential chain: 1-2-...-80.
+  for(layer in 0 until 10)for(i in 0 until 79){
+   val a=particles.first{it.id==layerIds[layer][i]}
+   val b=particles.first{it.id==layerIds[layer][i+1]}
+   addInitialLink(a,b)
+  }
+  // Corresponding particle indices are connected across all ten layers.
+  // These are ordinary breakable links, not a visual overlay or shape lock.
+  for(i in 0 until 80)for(layer in 0 until 9){
+   val a=particles.first{it.id==layerIds[layer][i]}
+   val b=particles.first{it.id==layerIds[layer+1][i]}
+   addInitialLink(a,b)
   }
  }
  private fun normalizedPatternCells(group:List<OpenParticle>):Set<Int>{if(group.isEmpty())return emptySet();val cx=(group.sumOf{it.x.toDouble()}/group.size).toFloat();val cy=(group.sumOf{it.y.toDouble()}/group.size).toFloat();val maxRadius=group.maxOf{p->kotlin.math.max(kotlin.math.abs(p.x-cx),kotlin.math.abs(p.y-cy))}.coerceAtLeast(.001f);val cells=mutableSetOf<Int>();group.forEach{p->val nx=((p.x-cx)/maxRadius).coerceIn(-1f,1f);val ny=((p.y-cy)/maxRadius).coerceIn(-1f,1f);val gx=(((nx+1f)*10f).toInt()).coerceIn(0,19);val gy=(((ny+1f)*10f).toInt()).coerceIn(0,19);cells+=gy*20+gx};return cells}
