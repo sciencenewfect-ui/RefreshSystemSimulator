@@ -394,6 +394,37 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=80) {
    degree[freshLink.b]=(degree[freshLink.b]?:0)+1
    newThisStep++
   }
+  // Connectivity experiment: if natural bond loss splits the live graph,
+  // add the shortest available inter-component bridge. This preserves one
+  // connected network only; it does not constrain positions or W geometry.
+  var liveComponents=components(particles.map{it.id},next)
+  while(liveComponents.size>1){
+   var bestA:OpenParticle?=null
+   var bestB:OpenParticle?=null
+   var bestD2=Float.POSITIVE_INFINITY
+   for(ci in liveComponents.indices){
+    for(cj in ci+1 until liveComponents.size){
+     for(aId in liveComponents[ci]){
+      val a=liveById[aId]?:continue
+      for(bId in liveComponents[cj]){
+       val b=liveById[bId]?:continue
+       val dx=b.x-a.x;val dy=b.y-a.y;val d2=dx*dx+dy*dy
+       if(d2<bestD2){bestD2=d2;bestA=a;bestB=b}
+      }
+     }
+    }
+   }
+   val a=bestA?:break
+   val b=bestB?:break
+   val bridge=OpenLink(a.id,b.id,kotlin.math.sqrt(bestD2))
+   next+=bridge
+   formedNow+=bridge
+   linked+=key(a.id,b.id)
+   degree[a.id]=(degree[a.id]?:0)+1
+   degree[b.id]=(degree[b.id]?:0)+1
+   newThisStep++
+   liveComponents=components(particles.map{it.id},next)
+  }
   val topologyUnion=links.size+newThisStep
   val topologyRenewal=if(topologyUnion==0)0f else (brokenThisStep+newThisStep)*100f/topologyUnion
   totalBrokenLinks+=brokenThisStep;totalNewLinks+=newThisStep;lastNewLinks=formedNow
