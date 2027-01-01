@@ -45,16 +45,13 @@ private val NBg=Color(0xFF091321); private val NPanel=Color(0xFF142338); private
      val frameElapsed=elapsedAccumulator
      try {
       val result=withContext(Dispatchers.Default) {
-       var snapshot=engine.snapshot()
        var remaining=frameElapsed
        while(remaining>0.000001) {
         val dt=minOf(remaining,.016).toFloat()
         engine.advance(dt)
         remaining-=dt.toDouble()
        }
-       snapshot=engine.snapshot()
-       }
-       snapshot
+       engine.snapshot()
       }
       elapsedAccumulator=0.0
       simulationError=null
