@@ -36,10 +36,10 @@ private val NBg=Color(0xFF091321); private val NPanel=Color(0xFF142338); private
   while(isActive) {
    delay(16L)
    val nowNanos=System.nanoTime()
-   val elapsedSeconds=((nowNanos-lastFrameNanos).coerceAtLeast(0L)/1_000_000_000.0).coerceAtMost(.25)
+   val elapsedSeconds=(nowNanos-lastFrameNanos).coerceAtLeast(0L)/1_000_000_000.0
    lastFrameNanos=nowNanos
    if(latestRunning) {
-    elapsedAccumulator+=elapsedSeconds*latestStepsPerFrame.coerceIn(.25f,8f)
+    elapsedAccumulator+=elapsedSeconds
     publishAccumulator+=elapsedSeconds
     if(elapsedAccumulator>0.0) {
      val frameElapsed=elapsedAccumulator
