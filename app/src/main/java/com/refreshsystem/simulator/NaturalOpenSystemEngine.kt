@@ -145,8 +145,8 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=800) {
    moved+=p.copy(x=refreshedX,y=refreshedY,vx=vx*(if(storedEnergy>.02f).985f else .98f),vy=vy*(if(storedEnergy>.02f).985f else .98f),energy=(p.energy+drive*.012f*dt).coerceAtMost(1.5f),age=p.age+dt)
    refreshShiftTotal+=kotlin.math.sqrt(refreshX*refreshX+refreshY*refreshY);refreshShiftXTotal+=refreshX;refreshShiftYTotal+=refreshY
   }
-  // Ten simultaneous local refresh exchanges per shared system refresh event:
-  // one active particle exits and one new particle enters in each of the ten W layers.
+  // Five simultaneous local refresh exchanges per shared system refresh event:
+  // one active particle exits and one new particle enters in each of the five W layers.
   // The incoming particle occupies the outgoing particle's local site and inherits
   // its local links, so identity renews without deleting the local structure.
   if(refreshEnabled&&sourcesOn&&storedEnergy>.05f){
@@ -181,17 +181,17 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=800) {
      val ranked=candidates.sortedBy{it.second}
      val vulnerableCount=maxOf(1,(ranked.size*.30f).toInt())
      val vulnerable=ranked.take(vulnerableCount)
-     // Keep all 50 material-following reaction areas (5 in each of 10 W layers).
+     // Keep all 25 material-following reaction areas (5 in each of 5 W layers).
      // Each shared system refresh selects one live anchor from every layer,
-     // so all ten layers exchange simultaneously in the same transaction.
+     // so all five layers exchange simultaneously in the same transaction.
      val selectedAreas=reactionAreas.mapNotNull{area->
       val anchor=moved.firstOrNull{it.id==area.anchorId} ?: return@mapNotNull null
       area.copy(x=anchor.x,y=anchor.y,active=true)
      }
      reactionAreas=selectedAreas
-     // Reaction areas are initialized in ten consecutive groups of five.
+     // Reaction areas are initialized in five consecutive groups of five.
      // Pick exactly one participating site per W layer in this shared cycle.
-     val departingList=selectedAreas.chunked(5).take(10).mapNotNull{layerAreas->
+     val departingList=selectedAreas.chunked(5).take(5).mapNotNull{layerAreas->
       layerAreas.mapNotNull{area->movedById[area.anchorId]}.shuffled(random).firstOrNull()
      }.distinctBy{it.id}
      if(departingList.isNotEmpty())exchangeEvents++
@@ -441,11 +441,11 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=800) {
  fun step(rawDt:Float):OpenSnapshot { advance(rawDt); return snapshot() }
  private fun initializeReactionAreas(){
   // Five material-following reaction sites are initialized independently
-  // inside each of the ten W layers: 50 sites in total.
+  // inside each of the five W layers: 25 sites in total.
   val vertices=listOf(-0.70f to 0.34f,-0.35f to -0.34f,0.00f to 0.34f,0.35f to -0.34f,0.70f to 0.34f)
   val used=mutableSetOf<Long>()
-  reactionAreas=(0 until 10).flatMap{layer->
-   val layerParticles=particles.subList(layer*80,(layer+1)*80)
+  reactionAreas=(0 until 5).flatMap{layer->
+   val layerParticles=particles.subList(layer*160,(layer+1)*160)
    vertices.mapNotNull{vertex->
     val anchor=layerParticles.asSequence().filter{it.id !in used}.minByOrNull{p->
      val dx=p.x-vertex.first;val dy=p.y-(vertex.second+(layer-4.5f)*.055f);dx*dx+dy*dy
@@ -456,17 +456,17 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=800) {
   }
  }
  private fun initializePopulation(){
-  // Ten distinct W layers, each containing 80 particles along its own
-  // sequential W backbone. Layer offsets make the ten strands visible as
+  // Five distinct W layers, each containing 160 particles along its own
+  // sequential W backbone. Layer offsets make the five strands visible as
   // a distributed stack while allowing all bonds to move and rupture.
   val vertices=listOf(-0.70f to 0.34f,-0.35f to -0.34f,0.00f to 0.34f,0.35f to -0.34f,0.70f to 0.34f)
   val segmentLengths=vertices.zipWithNext{a,b->val dx=b.first-a.first;val dy=b.second-a.second;kotlin.math.sqrt(dx*dx+dy*dy)}
   val totalLength=segmentLengths.sum()
-  val layerIds=Array(10){LongArray(80)}
-  for(layer in 0 until 10){
+  val layerIds=Array(5){LongArray(160)}
+  for(layer in 0 until 5){
    val yOffset=(layer-4.5f)*.055f
-   for(i in 0 until 80){
-    val distance=totalLength*i/79f
+   for(i in 0 until 160){
+    val distance=totalLength*i/159f
     var remaining=distance;var segment=0
     while(segment<segmentLengths.lastIndex&&remaining>segmentLengths[segment]){remaining-=segmentLengths[segment];segment++}
     val a=vertices[segment];val b=vertices[segment+1]
@@ -483,14 +483,14 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=800) {
    links+=OpenLink(a.id,b.id,kotlin.math.sqrt(dx*dx+dy*dy))
   }
   // Each W layer begins as a simple sequential chain: 1-2-...-80.
-  for(layer in 0 until 10)for(i in 0 until 79){
+  for(layer in 0 until 5)for(i in 0 until 159){
    val a=particles.first{it.id==layerIds[layer][i]}
    val b=particles.first{it.id==layerIds[layer][i+1]}
    addInitialLink(a,b)
   }
   // Corresponding particle indices are connected across all ten layers.
   // These are ordinary breakable links, not a visual overlay or shape lock.
-  for(i in 0 until 80)for(layer in 0 until 9){
+  for(i in 0 until 160)for(layer in 0 until 4){
    val a=particles.first{it.id==layerIds[layer][i]}
    val b=particles.first{it.id==layerIds[layer+1][i]}
    addInitialLink(a,b)
