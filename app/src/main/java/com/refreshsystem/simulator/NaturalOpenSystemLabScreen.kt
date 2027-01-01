@@ -49,8 +49,10 @@ private val NBg=Color(0xFF091321); private val NPanel=Color(0xFF142338); private
        var remaining=frameElapsed
        while(remaining>0.000001) {
         val dt=minOf(remaining,.016).toFloat()
-        snapshot=engine.step(dt)
+        engine.advance(dt)
         remaining-=dt.toDouble()
+       }
+       snapshot=engine.snapshot()
        }
        snapshot
       }
