@@ -32,60 +32,64 @@ private val NBg=Color(0xFF091321); private val NPanel=Color(0xFF142338); private
  LaunchedEffect(engine) {
   var lastFrameNanos=System.nanoTime()
   var elapsedAccumulator=0.0
-  var publishAccumulator=0.0
+  var loopTicks=0L
+  var completedBatches=0L
   while(isActive) {
    delay(16L)
    val nowNanos=System.nanoTime()
    val elapsedSeconds=(nowNanos-lastFrameNanos).coerceAtLeast(0L)/1_000_000_000.0
    lastFrameNanos=nowNanos
+   loopTicks++
    if(latestRunning) {
     elapsedAccumulator+=elapsedSeconds
-    publishAccumulator+=elapsedSeconds
-    if(elapsedAccumulator>0.0) {
+    if(elapsedAccumulator>=0.001) {
      val frameElapsed=elapsedAccumulator
      try {
       val batchStarted=System.nanoTime()
-      engineDiagnostic="ENGINE CALL STARTED"
       val result=withContext(Dispatchers.Default) {
        var remaining=frameElapsed
        var calls=0
        var lastAdvanceMs=0.0
+       var maxAdvanceMs=0.0
        while(remaining>0.000001) {
         val dt=minOf(remaining,.016).toFloat()
         val advanceStarted=System.nanoTime()
         engine.advance(dt)
-        lastAdvanceMs=(System.nanoTime()-advanceStarted)/1_000_000.0
+        val advanceMs=(System.nanoTime()-advanceStarted)/1_000_000.0
+        lastAdvanceMs=advanceMs
+        maxAdvanceMs=maxOf(maxAdvanceMs,advanceMs)
         calls++
         remaining-=dt.toDouble()
        }
        val snapshotStarted=System.nanoTime()
        val snapshot=engine.snapshot()
        val snapshotMs=(System.nanoTime()-snapshotStarted)/1_000_000.0
-       Triple(snapshot,calls,lastAdvanceMs to snapshotMs)
+       Triple(snapshot,calls,lastAdvanceMs to (snapshotMs to maxAdvanceMs))
       }
       val batchMs=(System.nanoTime()-batchStarted)/1_000_000.0
-      engineDiagnostic="OK | advance calls: ${result.second} | last advance: ${"%.1f".format(result.third.first)} ms | snapshot: ${"%.1f".format(result.third.second)} ms | batch: ${"%.1f".format(batchMs)} ms"
-      elapsedAccumulator=0.0
+      completedBatches++
+      // Subtract only the elapsed interval actually simulated. Time spent
+      // computing this batch remains measurable on the next loop iteration.
+      elapsedAccumulator=(elapsedAccumulator-frameElapsed).coerceAtLeast(0.0)
       simulationError=null
-      // Publish every completed engine batch. Do not hide early progress behind
-      // a second UI timer: on slow devices that made the screen look frozen.
       previousState=state
       state=result.first
-      publishAccumulator=0.0
+      engineDiagnostic="RUNNING | ticks: $loopTicks | batches: $completedBatches | sim: ${"%.3f".format(result.first.metrics.seconds)}s | advance calls: ${result.second} | last/max advance: ${"%.1f".format(result.third.first)} / ${"%.1f".format(result.third.second.second)}ms | snapshot: ${"%.1f".format(result.third.second.first)}ms | batch: ${"%.1f".format(batchMs)}ms | backlog: ${"%.3f".format(elapsedAccumulator)}s"
      } catch (failure: Exception) {
       simulationError=failure.stackTraceToString().take(1200)
+      engineDiagnostic="ENGINE ERROR after $completedBatches batches: ${failure.message}"
       running=false
       elapsedAccumulator=0.0
-      publishAccumulator=0.0
      }
     }
    } else {
     elapsedAccumulator=0.0
-    publishAccumulator=0.0
+    lastFrameNanos=System.nanoTime()
+    engineDiagnostic="PAUSED | ticks: $loopTicks | batches: $completedBatches"
    }
   }
  }
- LaunchedEffect(engine){while(isActive){engineDiagnostic=engine.diagnosticStage;delay(250L)}}
+ LaunchedEffect(engine){while(isActive){if(engineDiagnostic.startsWith("RUNNING")||engineDiagnostic.startsWith("PAUSED")){delay(250L)}else{engineDiagnostic=engine.diagnosticStage;delay(250L)}}}
  LaunchedEffect(running){while(running){delay(500L);motionReference=latestState}}
  LaunchedEffect(vibrationAudioOn){
   if(vibrationAudioOn){
