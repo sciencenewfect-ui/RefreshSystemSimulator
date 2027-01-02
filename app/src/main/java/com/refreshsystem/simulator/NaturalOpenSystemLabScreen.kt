@@ -55,11 +55,11 @@ private val NBg=Color(0xFF091321); private val NPanel=Color(0xFF142338); private
       }
       elapsedAccumulator=0.0
       simulationError=null
-      if(publishAccumulator>=.05) {
-       previousState=state
-       state=result
-       publishAccumulator=0.0
-      }
+      // Publish every completed engine batch. Do not hide early progress behind
+      // a second UI timer: on slow devices that made the screen look frozen.
+      previousState=state
+      state=result
+      publishAccumulator=0.0
      } catch (failure: Exception) {
       simulationError=failure.stackTraceToString().take(1200)
       running=false
