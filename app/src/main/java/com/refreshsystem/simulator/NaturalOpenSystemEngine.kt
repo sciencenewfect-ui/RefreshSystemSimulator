@@ -88,6 +88,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=800) {
    val (cx,cy)=cellOf(p.x,p.y)
    return sequence{for(ix in cx-1..cx+1)for(iy in cy-1..cy+1)for(q in spatialBuckets[ix to iy].orEmpty())yield(q)}
   }
+  diagnosticStage="ADVANCE: LOCAL FORCE CALCULATION START"
   val localForces=particles.associate{p->
    var fx=0f;var fy=0f
    for(q in nearby(p)){if(q.id==p.id||key(p.id,q.id) in bondedKeys)continue
@@ -103,6 +104,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=800) {
   }
   diagnosticStage="ADVANCE: LOCAL FORCE CALCULATION COMPLETE"
   // Independent electrostatic-like interaction with the same finite cutoff.
+  diagnosticStage="ADVANCE: ELECTRIC FORCE CALCULATION START"
   val electricForces=particles.associate{p->
    var fx=0f;var fy=0f
    for(q in nearby(p)){if(q.id==p.id)continue
