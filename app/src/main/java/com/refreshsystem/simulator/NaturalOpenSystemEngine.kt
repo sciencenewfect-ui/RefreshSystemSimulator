@@ -51,7 +51,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=800) {
     else {val travel=(.72f*dt).coerceAtMost(distance);trace.copy(x=trace.x+dx/distance*travel,y=trace.y+dy/distance*travel,age=age)}
    }
   }; val oldOccupiedCells=occupiedCells(oldParticles); val oldOccupiedRegionCenter=occupiedCellCenter(oldOccupiedCells); val oldSystemCenter=centroid(particles); val oldLargest=largest(particles.map{it.id},links); val oldPatternCells=normalizedPatternCells(oldParticles); val oldCenter=centroid(particles.filter{it.id in oldLargest});val oldLargestParticles=oldParticles.filter{it.id in oldLargest};val oldPatternWidth=if(oldLargestParticles.isEmpty())0f else oldLargestParticles.maxOf{it.x}-oldLargestParticles.minOf{it.x};val oldPatternHeight=if(oldLargestParticles.isEmpty())0f else oldLargestParticles.maxOf{it.y}-oldLargestParticles.minOf{it.y}; val energyIn=if(sourcesOn)2.4f*dt else 0f; storedEnergy+=energyIn
-  diagnosticStage="ADVANCE: FORCE CALCULATION COMPLETE"
+  diagnosticStage="ADVANCE: FORCE SETUP COMPLETE"
   val replacementIds=mutableMapOf<Long,Long>(); val moved=mutableListOf<OpenParticle>(); var entered=0; var exited=0; var replaced=0; var refreshed=0; var boundaryReplacements=0; var boundaryExitReplacements=0; var ageReplacements=0; var refreshShiftTotal=0f; var refreshShiftXTotal=0f; var refreshShiftYTotal=0f
   // Existing links also exert a local spring-like restoring force. Each link keeps
   // the distance at which it formed; this is not a global anchor or W-shape lock.
@@ -101,6 +101,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=800) {
    }
    p.id to (fx to fy)
   }
+  diagnosticStage="ADVANCE: LOCAL FORCE CALCULATION COMPLETE"
   // Independent electrostatic-like interaction with the same finite cutoff.
   val electricForces=particles.associate{p->
    var fx=0f;var fy=0f
@@ -114,6 +115,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=800) {
    }
    p.id to (fx to fy)
   }
+  diagnosticStage="ADVANCE: ELECTRIC FORCE CALCULATION COMPLETE"
   // No imposed collective translation or rotation during refresh.
   // Observe any shared motion or rotation that emerges from local forces,
   // particle motion, link changes and the paired Exit+Entry exchange.
