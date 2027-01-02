@@ -292,7 +292,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=800) {
    // Transfer each outgoing endpoint to its simultaneous incoming identity.
    val mappedA=replacementIds[link.a]?:link.a
    val mappedB=replacementIds[link.b]?:link.b
-   val a=particles.firstOrNull{it.id==mappedA};val b=particles.firstOrNull{it.id==mappedB}
+   val a=liveAreaParticles[mappedA];val b=liveAreaParticles[mappedB}
    if(a!=null&&b!=null){val dx=a.x-b.x;val dy=a.y-b.y;if(dx*dx+dy*dy<maxOf(link.restLength*4f,.045f).let{it*it})next+=OpenLink(mappedA,mappedB,link.restLength)}
   }
   val retainedOldKeys=next.map{key(it.a,it.b)}.toSet()
@@ -306,8 +306,8 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=800) {
    if(key(mappedA,mappedB) !in retainedOldKeys)return@mapNotNull null
    val oa=oldById[oldLink.a]?:return@mapNotNull null
    val ob=oldById[oldLink.b]?:return@mapNotNull null
-   val na=particles.firstOrNull{it.id==mappedA}?:return@mapNotNull null
-   val nb=particles.firstOrNull{it.id==mappedB}?:return@mapNotNull null
+   val na=liveAreaParticles[mappedA]?:return@mapNotNull null
+   val nb=liveAreaParticles[mappedB]?:return@mapNotNull null
    RefreshLinkVisual(oa.x,oa.y,ob.x,ob.y,na.x,na.y,nb.x,nb.y)
   }
 
@@ -321,12 +321,12 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=800) {
   // A missing endpoint means the particle was removed by the paired refresh;
   // if both endpoints remain, loss of the old link is due to separation/distance.
   val brokenByParticleRefresh=links.count{link->
-   particles.none{it.id==link.a}||particles.none{it.id==link.b}
+   link.a !in liveAreaParticles||link.b !in liveAreaParticles
   }
   val brokenByDistance=links.count{link->
-   particles.any{it.id==link.a}&&particles.any{it.id==link.b}&&key(link.a,link.b) !in retainedOldKeys
+   link.a in liveAreaParticles&&link.b in liveAreaParticles&&key(link.a,link.b) !in retainedOldKeys
   }
-  val brokenDistances=links.filter{link->key(link.a,link.b) !in retainedOldKeys}.mapNotNull{link->val a=particles.firstOrNull{it.id==link.a};val b=particles.firstOrNull{it.id==link.b};if(a==null||b==null)null else kotlin.math.sqrt((a.x-b.x)*(a.x-b.x)+(a.y-b.y)*(a.y-b.y))}
+  val brokenDistances=links.filter{link->key(link.a,link.b) !in retainedOldKeys}.mapNotNull{link->val a=liveAreaParticles[link.a];val b=liveAreaParticles[link.b];if(a==null||b==null)null else kotlin.math.sqrt((a.x-b.x)*(a.x-b.x)+(a.y-b.y)*(a.y-b.y))}
   val averageBrokenDistance=if(brokenDistances.isEmpty())0f else brokenDistances.average().toFloat()
   val maxBrokenDistance=brokenDistances.maxOrNull()?:0f
   val refreshedBreaks=brokenByParticleRefresh
@@ -338,7 +338,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=800) {
    val mappedA=replacementIds[oldLink.a]?:oldLink.a;val mappedB=replacementIds[oldLink.b]?:oldLink.b
    if(key(mappedA,mappedB) !in retainedOldKeys)continue
    val beforeA=oldParticleById[oldLink.a]?:continue;val beforeB=oldParticleById[oldLink.b]?:continue
-   val afterA=particles.firstOrNull{it.id==mappedA}?:continue;val afterB=particles.firstOrNull{it.id==mappedB}?:continue
+   val afterA=liveAreaParticles[mappedA]?:continue;val afterB=liveAreaParticles[mappedB]?:continue
    val oldDx=beforeB.x-beforeA.x;val oldDy=beforeB.y-beforeA.y;val newDx=afterB.x-afterA.x;val newDy=afterB.y-afterA.y
    val oldLength=kotlin.math.sqrt(oldDx*oldDx+oldDy*oldDy);val newLength=kotlin.math.sqrt(newDx*newDx+newDy*newDy)
    val lengthDelta=kotlin.math.abs(newLength-oldLength)
