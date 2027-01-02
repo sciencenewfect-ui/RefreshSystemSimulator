@@ -421,16 +421,29 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=800) {
    val (cx,cy)=repairCell(origin.x,origin.y)
    return sequence{for(ix in cx-1..cx+1)for(iy in cy-1..cy+1)yieldAll(repairBuckets[ix to iy].orEmpty())}
   }
-  diagnosticStage="ADVANCE: LINK REPAIR INDEX READY"
+  diagnosticStage="ADVANCE: LINK REPAIR INDEX READY | endpoints: ${repairEndpoints.size}"
+  var processedRepairEndpoints=0
   for(endpointId in repairEndpoints){
-   val origin=liveById[endpointId]?:continue
-   repairNearby(origin)
-    .filter{it.id!=endpointId&&key(endpointId,it.id) !in linked&&key(endpointId,it.id) !in previousLinkKeys}
-    .map{candidate->candidate to kotlin.math.sqrt((candidate.x-origin.x)*(candidate.x-origin.x)+(candidate.y-origin.y)*(candidate.y-origin.y))}
-    .filter{it.second<=.085f}
-    .forEach{(candidate,distance)->availableCandidates+=endpointId to OpenLink(endpointId,candidate.id,distance)}
+   val origin=liveById[endpointId]
+   if(origin!=null){
+    val (cx,cy)=repairCell(origin.x,origin.y)
+    for(ix in cx-1..cx+1)for(iy in cy-1..cy+1){
+     val bucket=repairBuckets[ix to iy]?:continue
+     for(candidate in bucket){
+      if(candidate.id==endpointId)continue
+      val candidateKey=key(endpointId,candidate.id)
+      if(candidateKey in linked||candidateKey in previousLinkKeys)continue
+      val dx=candidate.x-origin.x;val dy=candidate.y-origin.y
+      val distanceSquared=dx*dx+dy*dy
+      if(distanceSquared<=.085f*.085f)availableCandidates+=endpointId to OpenLink(endpointId,candidate.id,kotlin.math.sqrt(distanceSquared))
+     }
+    }
+   }
+   processedRepairEndpoints++
+   if(processedRepairEndpoints%8==0||processedRepairEndpoints==repairEndpoints.size)
+    diagnosticStage="ADVANCE: LINK REPAIR SCAN $processedRepairEndpoints/${repairEndpoints.size} | candidates: ${availableCandidates.size}"
   }
-  diagnosticStage="ADVANCE: LINK REPAIR CANDIDATES READY"
+  diagnosticStage="ADVANCE: LINK REPAIR CANDIDATES READY | count: ${availableCandidates.size}"
   eligibleCandidatesThisStep=availableCandidates.size
   // Prefer shorter local links globally; update degrees after each accepted
   // link. No target shape or forced network is introduced.
