@@ -421,8 +421,9 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=800) {
    val (cx,cy)=repairCell(origin.x,origin.y)
    return sequence{for(ix in cx-1..cx+1)for(iy in cy-1..cy+1)yieldAll(repairBuckets[ix to iy].orEmpty())}
   }
-  diagnosticStage="ADVANCE: LINK REPAIR INDEX READY | endpoints: ${repairEndpoints.size}"
+  diagnosticStage="ADVANCE: LINK REPAIR SCAN START | endpoints: ${repairEndpoints.size} | buckets: ${repairBuckets.size}"
   var processedRepairEndpoints=0
+  var inspectedRepairParticles=0
   for(endpointId in repairEndpoints){
    val origin=liveById[endpointId]
    if(origin!=null){
@@ -430,6 +431,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=800) {
     for(ix in cx-1..cx+1)for(iy in cy-1..cy+1){
      val bucket=repairBuckets[ix to iy]?:continue
      for(candidate in bucket){
+      inspectedRepairParticles++
       if(candidate.id==endpointId)continue
       val candidateKey=key(endpointId,candidate.id)
       if(candidateKey in linked||candidateKey in previousLinkKeys)continue
@@ -440,8 +442,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=800) {
     }
    }
    processedRepairEndpoints++
-   if(processedRepairEndpoints%8==0||processedRepairEndpoints==repairEndpoints.size)
-    diagnosticStage="ADVANCE: LINK REPAIR SCAN $processedRepairEndpoints/${repairEndpoints.size} | candidates: ${availableCandidates.size}"
+   diagnosticStage="ADVANCE: LINK REPAIR SCAN $processedRepairEndpoints/${repairEndpoints.size} | inspected: $inspectedRepairParticles | candidates: ${availableCandidates.size}"
   }
   diagnosticStage="ADVANCE: LINK REPAIR CANDIDATES READY | count: ${availableCandidates.size}"
   eligibleCandidatesThisStep=availableCandidates.size
