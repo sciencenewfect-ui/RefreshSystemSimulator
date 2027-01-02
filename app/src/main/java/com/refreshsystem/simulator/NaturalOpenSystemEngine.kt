@@ -292,7 +292,7 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=800) {
    // Transfer each outgoing endpoint to its simultaneous incoming identity.
    val mappedA=replacementIds[link.a]?:link.a
    val mappedB=replacementIds[link.b]?:link.b
-   val a=liveAreaParticles[mappedA];val b=liveAreaParticles[mappedB}
+   val a=liveAreaParticles[mappedA];val b=liveAreaParticles[mappedB]
    if(a!=null&&b!=null){val dx=a.x-b.x;val dy=a.y-b.y;if(dx*dx+dy*dy<maxOf(link.restLength*4f,.045f).let{it*it})next+=OpenLink(mappedA,mappedB,link.restLength)}
   }
   val retainedOldKeys=next.map{key(it.a,it.b)}.toSet()
