@@ -408,14 +408,29 @@ class NaturalOpenSystemEngine(seed:Int=2026,private val capacity:Int=800) {
   // Build all locally valid repair options so iteration order does not
   // make an endpoint lose its only chance when its nearest candidate is taken.
   val availableCandidates=mutableListOf<Pair<Long,OpenLink>>()
+  // Build a local spatial index for link repair. Only particles within the
+  // 0.085 interaction radius can form a replacement link; scanning all 800
+  // particles for every broken endpoint made this stage O(E*N) on each frame.
+  // Adjacent buckets cover the complete search radius without changing the
+  // distance threshold or the set of physically eligible candidates.
+  val repairCellSize=.085f
+  fun repairCell(x:Float,y:Float)=kotlin.math.floor(x/repairCellSize).toInt() to kotlin.math.floor(y/repairCellSize).toInt()
+  val repairBuckets=mutableMapOf<Pair<Int,Int>,MutableList<OpenParticle>>()
+  for(particle in particles)repairBuckets.getOrPut(repairCell(particle.x,particle.y)){mutableListOf()}+=particle
+  fun repairNearby(origin:OpenParticle):Sequence<OpenParticle>{
+   val (cx,cy)=repairCell(origin.x,origin.y)
+   return sequence{for(ix in cx-1..cx+1)for(iy in cy-1..cy+1)yieldAll(repairBuckets[ix to iy].orEmpty())}
+  }
+  diagnosticStage="ADVANCE: LINK REPAIR INDEX READY"
   for(endpointId in repairEndpoints){
    val origin=liveById[endpointId]?:continue
-   particles.asSequence()
+   repairNearby(origin)
     .filter{it.id!=endpointId&&key(endpointId,it.id) !in linked&&key(endpointId,it.id) !in previousLinkKeys}
     .map{candidate->candidate to kotlin.math.sqrt((candidate.x-origin.x)*(candidate.x-origin.x)+(candidate.y-origin.y)*(candidate.y-origin.y))}
     .filter{it.second<=.085f}
     .forEach{(candidate,distance)->availableCandidates+=endpointId to OpenLink(endpointId,candidate.id,distance)}
   }
+  diagnosticStage="ADVANCE: LINK REPAIR CANDIDATES READY"
   eligibleCandidatesThisStep=availableCandidates.size
   // Prefer shorter local links globally; update degrees after each accepted
   // link. No target shape or forced network is introduced.
