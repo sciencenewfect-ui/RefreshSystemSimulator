@@ -85,6 +85,7 @@ private val NBg=Color(0xFF091321); private val NPanel=Color(0xFF142338); private
    }
   }
  }
+ LaunchedEffect(engine){while(isActive){engineDiagnostic=engine.diagnosticStage;delay(250L)}}
  LaunchedEffect(running){while(running){delay(500L);motionReference=latestState}}
  LaunchedEffect(vibrationAudioOn){
   if(vibrationAudioOn){
