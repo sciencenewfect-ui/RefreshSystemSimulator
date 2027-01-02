@@ -65,7 +65,10 @@ private val NBg=Color(0xFF091321); private val NPanel=Color(0xFF142338); private
       }
       val batchMs=(System.nanoTime()-batchStarted)/1_000_000.0
       engineDiagnostic="OK | advance calls: ${result.second} | last advance: ${"%.1f".format(result.third.first)} ms | snapshot: ${"%.1f".format(result.third.second)} ms | batch: ${"%.1f".format(batchMs)} ms"
-      elapsedAccumulator=0.0
+      // Carry engine-computation time into the next batch. The previous loop
+      // sampled the clock before engine.advance(), then discarded the time spent
+      // computing the batch. That made simulator time fall behind wall time.
+      elapsedAccumulator=(System.nanoTime()-nowNanos).coerceAtLeast(0L)/1_000_000_000.0
       simulationError=null
       // Publish every completed engine batch. Do not hide early progress behind
       // a second UI timer: on slow devices that made the screen look frozen.
